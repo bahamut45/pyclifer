@@ -1,6 +1,6 @@
 # Spec 20 : défauts de `version_option` et de `--time`
 
-**Statut : prête à implémenter.** La décision D1 est prise.
+**Statut : terminée** le 31/12/2026.
 
 Ces deux défauts existent dans la 0.9.1, sans aucune montée de dépendances (spec 18).
 
@@ -51,8 +51,12 @@ redéfinition de pyclifer, sans argument, fonctionne avec les deux versions.
 
 Le coût est faible ; le cas (une application qui se rappelle) est rare.
 
-### Item 2 : timer par invocation
+### ✅ Item 2 : timer par invocation
 
-- Test en échec : le cas ci-dessus, durée externe d'au moins 0,3 s.
-- Lier l'instant de départ à chaque invocation et non à l'objet d'option. **Non testé.**
-- Vérifier avec les deux lignes de click-extra.
+- Même cause pour `self._close_ctx`, qui donne le format de sortie. Deux autres défauts, mesurés sur les deux lignes
+  avant correction (externe puis interne) :
+  - `table` puis `json` : aucune ligne de durée, au lieu d'une ;
+  - `json` puis `table` : deux lignes, dont une ajoutée à la sortie JSON.
+- Fait : l'instant de départ et le contexte sont liés au callback de fermeture de chaque invocation, plus rien n'est posé
+  sur l'objet d'option. `print_timer(start_time, ctx)` commence comme la signature de click-extra 10.
+- Vérifié : suite complète avec click-extra 9.5.1 et 10.6.1.
