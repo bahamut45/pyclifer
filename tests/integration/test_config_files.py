@@ -71,6 +71,13 @@ def config_dir(tmp_path) -> Path:
     return tmp_path / "home" / ".config" / "cli"
 
 
+JSONC = """{
+    // a comment
+    "cli": {"show": {"tag": ["x", "y"], "name": "https://host/path",},},
+}
+"""
+
+
 class TestDiscoveredFiles:
     """Files found in the configuration directory without --config."""
 
@@ -87,6 +94,11 @@ class TestDiscoveredFiles:
         _write(config_dir, {name: content})
 
         assert _show() == {"tag": ["x", "y"], "name": "n"}
+
+    def test_a_jsonc_file_is_read_with_comments_and_trailing_commas(self, config_dir):
+        _write(config_dir, {"a.jsonc": JSONC})
+
+        assert _show() == {"tag": ["x", "y"], "name": "https://host/path"}
 
     def test_an_ini_file_supplies_a_scalar(self, config_dir):
         _write(config_dir, {"a.ini": "[cli.show]\nname = n\n"})
@@ -131,6 +143,13 @@ class TestExplicitFile:
         _write(tmp_path, {"given.toml": '[cli.show]\nname = "given"\n'})
 
         assert _show("--config", str(tmp_path / "given.toml")) == {"tag": [], "name": "given"}
+
+    def test_a_jsonc_file_is_accepted(self, tmp_path):
+        _write(tmp_path, {"given.jsonc": JSONC})
+
+        data = _show("--config", str(tmp_path / "given.jsonc"))
+
+        assert data == {"tag": ["x", "y"], "name": "https://host/path"}
 
     @pytest.mark.parametrize(
         "files, target, message",
