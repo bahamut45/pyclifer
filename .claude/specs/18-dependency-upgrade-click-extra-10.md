@@ -164,7 +164,7 @@ lock ; vérifié avec `tox` (3.10 en 9.5.1, 3.11 à 3.13 en 10.6.1), la CI elle-
 Fait le 31/12/2026. `tox` 3.10 passe avec `json-with-comments` 1.3.0 (lock) et avec le plancher 1.2.10, qui n'était
 pas testé.
 
-## Item 5 : encodage (D2)
+## ✅ Item 5 : encodage (D2)
 
 Tests en échec d'abord, `-o json` et `-o yaml`, aide Rich et plain, sur les deux lignes :
 
@@ -172,6 +172,18 @@ Tests en échec d'abord, `-o json` et `-o yaml`, aide Rich et plain, sur les deu
 - flux non UTF-8 sans `PYTHONIOENCODING` : UTF-8 avec `True`, inchangé avec `False`.
 
 Docs : `docs/api/classes.md` et `docs/output-formatting.md`.
+
+Fait le 31/12/2026 : `GroupConfig.force_utf8_output`, `core/mixins/encoding.py`, mêmes résultats sur les deux lignes.
+
+Mesuré à cette occasion, avant et après, identique sur les deux lignes : sur un flux ASCII laissé tel quel
+(`PYTHONIOENCODING=ascii` ou `False`), `--help` échoue avec `UnicodeEncodeError` en aide Rich et sort en UTF-8 en aide
+simple. Les tableaux et `-o rich` échouaient de la même façon.
+
+Corrigé ensuite, décision du mainteneur : une erreur claire, ni remplacement du caractère ni trace brute. Le message
+nomme l'encodage de stdout et le code du caractère. L'aide simple en ASCII reste écrite en UTF-8 par Click.
+
+Trouvé en route : Rich garde le texte qu'il n'a pas pu écrire et le renvoie à l'impression suivante. Le tampon est vidé
+avant d'imprimer la réponse d'échec.
 
 ## Item 6 : vérification finale
 

@@ -285,6 +285,40 @@ exactly as the JSON format does, never as a `!!python/object` tag. Subclasses of
 `tuple` (`OrderedDict`, `Counter`, `defaultdict`, named tuples) are written as plain mappings and
 sequences, so JSON and YAML carry the same content. An `Enum` member is written as its value.
 
+## Output Encoding
+
+An application built with `@app_group` switches its standard output and error to UTF-8 when the
+platform opened them with another encoding, so a value such as `é` does not stop a command.
+
+The first line that applies wins:
+
+| Situation | stdout and stderr |
+|-----------|-------------------|
+| `PYTHONIOENCODING` is set | left as Python opened them from it |
+| `force_utf8_output=True`, the default | switched to UTF-8 if they use another encoding |
+| `force_utf8_output=False` | left as the platform opened them |
+
+```python
+@app_group(force_utf8_output=False)
+def cli():
+    """My CLI."""
+```
+
+A character that the encoding cannot write then ends the command with exit code 1 and a message
+that says what to change, without a traceback:
+
+```
+Error: stdout uses 'ascii' and cannot write the character U+00E9. Set PYTHONIOENCODING=utf-8 to write it.
+```
+
+The message is logged for a command, and printed as above for a help screen. With `-o json` or
+`-o yaml`, stdout holds a failure response that carries it.
+
+One case does not fail: Click writes plain help (`use_rich_help=False`) in UTF-8 on an ASCII
+stream.
+
+---
+
 ## Using BaseRenderer
 
 `BaseRenderer` is the single source of truth for all output formats. Subclass it and set

@@ -31,6 +31,7 @@ from .classes import (
 from .context import BaseContext
 from .log.config import PycliferVerbosityOption, configure_rich_logging, create_log_file_callback
 from .log.levels import PYCLIFER_LOG_LEVELS
+from .mixins import apply_output_encoding, describe_encoding_error, discard_refused_output
 from .output.exit_codes import ExitCode, validate_exit_codes_class
 from .output.formats import OUTPUT_FORMATS, validate_output_format
 from .output.responses import Response
@@ -243,6 +244,10 @@ class GroupDecorator:
         ) -> click_extra.Context:
             """Apply all make_context hooks in a single wrapper."""
             # --- pre-call ---
+
+            # Concern 6 — output encoding, before any eager option or help can print
+            if parent is None and self.configures_logging:
+                apply_output_encoding(self.config.force_utf8_output)
 
             # Concern 0 — help short-circuit: if --help/-h appears after the
             # subcommand boundary, inject resilient_parsing=True so Click skips
@@ -592,6 +597,8 @@ def app_group(**kwargs: Any) -> Callable[[Callable[..., Any]], click_extra.Group
     - `output_format_default` (str): the format the whole application answers in
       (json, yaml, table, rich, raw, text). It is the default of `--output-format`, and the
       fixed format when the option is not exposed. Any other value raises ValueError.
+    - `force_utf8_output` (bool): switch stdout and stderr to UTF-8 when they do not speak it.
+      Defaults to True; PYTHONIOENCODING, when the user set it, always wins.
 
     Args:
         **kwargs: GroupConfig fields or Click group arguments.
@@ -643,6 +650,15 @@ def _unhandled_failure(name: str, error: Exception, meta: dict, where: str) -> A
     log_level = meta.get("pyclifer.unhandled_exception_log_level", "error")
     output_format = meta.get("pyclifer.output_format", "table")
     structured = output_format in ("json", "yaml")
+    explained = describe_encoding_error(error) if isinstance(error, UnicodeEncodeError) else None
+    if explained is not None:
+        # Not a bug of the command: the message says what to change, a traceback would not.
+        _log.log(
+            getattr(logging, log_level.upper(), logging.ERROR),
+            explained,
+            exc_info=_log.isEnabledFor(logging.DEBUG),
+        )
+        return Response(success=False, message=explained, error_code=ExitCode.ERROR)
     use_exc_info = not structured or _log.isEnabledFor(logging.DEBUG)
     msg = f"Unhandled exception {where} '%s'" + ("" if use_exc_info else ": %s")
     _log.log(
@@ -710,6 +726,7 @@ def returns_response(f: Callable) -> Callable:
         root = _get_root_context()
         meta = root.meta if root is not None else {}
 
+        command_error: Exception | None = None
         try:
             result = f(*args, **kwargs)
         except (click_extra.ClickException, click_extra.Abort, ClickExit):
@@ -717,6 +734,7 @@ def returns_response(f: Callable) -> Callable:
             # let Click print it and pick the exit code.
             raise
         except Exception as e:
+            command_error = e
             result = _unhandled_failure(f.__name__, e, meta, "in command")
         _log.debug(
             "returns_response: command '%s' returned %s",
@@ -756,6 +774,8 @@ def returns_response(f: Callable) -> Callable:
             )
             output_filter = meta.get("pyclifer.output_filter")
             options = {"filter_value": output_filter} if output_filter else {}
+            if command_error is not None:
+                discard_refused_output(output_ctx.console, command_error)
             try:
                 output_ctx.print_result_based_on_format(result, options=options)
             except (click_extra.ClickException, click_extra.Abort, ClickExit):
@@ -764,6 +784,7 @@ def returns_response(f: Callable) -> Callable:
                 # A bug in a renderer is answered like one in the command: in the requested format,
                 # with the failure logged, instead of an empty stdout and a raw traceback.
                 result = _unhandled_failure(f.__name__, e, meta, "while rendering command")
+                discard_refused_output(output_ctx.console, e)
                 try:
                     output_ctx.print_result_based_on_format(result)
                 except (click_extra.ClickException, click_extra.Abort, ClickExit):
