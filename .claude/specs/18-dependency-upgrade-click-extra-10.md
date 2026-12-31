@@ -96,7 +96,7 @@ mais elle surcharge une méthode privée de click-extra pour des cas rares, que 
 | click-extra | 9.5.1 | `>=9.5.1,<10.0.0` | `>=9.5.1,<11.0.0` |
 | pyyaml | 6.0.3 | `>=6.0.3,<7.0.0` | `>=6.0.5,<7.0.0` |
 | rich-click | 1.9.9 | `>=1.9.8,<2.0.0` | `>=1.9.9,<2.0.0` |
-| extra-platforms | 14.0.1 | `>=13.4` | inchangée (3.10 s'arrête à 13.13.0) |
+| extra-platforms | 14.0.1 | `>=13.4` | `>=13.4,<16` (3.10 s'arrête à 13.13.0) |
 | xmltodict | 1.0.4 | `>=1.0.0,<2.0.0` | inchangée (utile à la ligne 9.x) |
 | json-with-comments | absent | | `>=1.2.10` (D1) |
 | deepmerge, boltons, rich, pydantic, jinja2 | | | inchangées |
@@ -127,6 +127,9 @@ Fait le 31/12/2026. click-extra reste en 9.5.1. `tox` 3.10 à 3.13, `ruff` et `m
 66 `DeprecationWarning` : click-extra 9.5.1 importe `extra_platforms._utils._remove_blanks`, dont le message annonce la
 suppression dans extra-platforms 16.0.0 (dernière version publiée : 15.2.0). pyclifer n'a pas de borne haute. Effet
 d'une 16.0.0 **non testé**. Python 3.10 reste en 13.13.0.
+
+Borne `extra-platforms<16` ajoutée (décidé le 31/12/2026), gardée par `tests/test_dependencies.py`. L'usage de la
+fonction par click-extra 10.6.1 n'est pas vérifié.
 
 ## Item 2 : filet de non-régression
 
