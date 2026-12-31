@@ -9,7 +9,7 @@ authors = [
     { name = "Nicolas JOUBERT", email = "njoubert45@gmail.com" }
 ]
 dependencies = [
-    "click-extra>=9.5.1,<10.0.0",
+    "click-extra>=9.5.1,<11.0.0",
     "boltons>=26.2",
     "deepmerge>=1.0.1",
     "extra-platforms>=13.4,<16",

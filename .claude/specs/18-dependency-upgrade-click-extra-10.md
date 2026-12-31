@@ -142,13 +142,17 @@ Fait le 31/12/2026 : `tests/integration/test_config_files.py`, 13 tests verts en
 plus : `--config <dossier>` contenant des fichiers, ajouté au tableau. Le motif `dossier/*.toml` se comporte de la même
 façon sur les deux lignes. Les motifs à plusieurs fichiers relèvent de la spec 19 (D3).
 
-## Item 3 : ouvrir la plage
+## ✅ Item 3 : ouvrir la plage
 
 - `click-extra>=9.5.1,<11.0.0`, `uv lock`.
 - `CustomConfigOption` : les annotations acceptent `str` en plus de `URL` (les URL sont des `str` en
   10.x, où `boltons` n'est plus une dépendance amont).
 - Vérifier que la CI teste bien 9.5.1 en 3.10 et 10.x en 3.11+.
 - `docs/configuration.md` et note de version : les écarts du tableau.
+
+Fait le 31/12/2026 : `uv.lock` résout 9.5.1 sous Python 3.11 et 10.6.1 à partir de 3.11. La CI installe depuis ce
+lock ; vérifié avec `tox` (3.10 en 9.5.1, 3.11 à 3.13 en 10.6.1), la CI elle-même n'a pas tourné. La ligne
+`-o json` avec `PYTHONIOENCODING` sera documentée par l'item 5, qui la modifie.
 
 ## Item 4 : JSONC (D1)
 

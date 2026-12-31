@@ -333,3 +333,20 @@ myapp connect  # Uses timeout=60
 
 - [Getting Started](getting-started.md)
 - [Examples](examples.md)
+
+## click-extra 9 and 10
+
+Python 3.10 stays on click-extra 9.5.1. On Python 3.11 and later, a fresh install gets
+click-extra 10. The differences measured between the two:
+
+| Case | click-extra 9 | click-extra 10 |
+|------|---------------|----------------|
+| XML file with a single element for a `multiple` option | `Value must be an iterable.` | a list of one value |
+| list written in an INI file | `Value must be an iterable.` | read as a list |
+| `*.jsonc` file in a configuration directory | ignored, unless `json-with-comments` is installed | loaded |
+| `--config` given a directory that holds configuration files | refused | the first file is applied |
+| configuration file that is not valid UTF-8 | the command fails with `UnicodeDecodeError` | the file is ignored without a message |
+| command name colour in plain help | bright white | terminal default |
+| `{env_info}` in a `version_option` message | prints a dictionary | `AttributeError` |
+
+Write configuration files in TOML, encoded in UTF-8, to get the same values on both.
