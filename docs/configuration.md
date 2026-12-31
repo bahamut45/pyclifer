@@ -254,6 +254,39 @@ myapp connect  # Uses timeout=60, overriding config file
 myapp --config /path/to/custom-config.toml connect
 ```
 
+## Files That Cannot Be Read
+
+A configuration file that cannot be read stops the command. The message names the file and the cause:
+
+```
+Cannot read the configuration file /home/alice/.config/myapp/config.toml: not valid UTF-8.
+```
+
+This covers a file that is not UTF-8, for the text formats, and a file the user has no permission to
+read. With `--output-format json` or `yaml`, the message is also in the answer on stdout. `--help` and
+`--version` keep working. On a bare call (`myapp` alone) the help is printed, then the message, and the
+exit code is 2 instead of 1.
+
+An application may prefer to go on without a file it found on its own:
+
+```python
+from pyclifer import app_group
+
+
+@app_group(config_errors="warn")
+def cli():
+    """My CLI that skips the configuration files it cannot read."""
+    pass
+```
+
+| `config_errors` | A file found on its own | A file given with `--config` or its environment variable |
+|-----------------|-------------------------|----------------------------------------------------------|
+| `"error"`, the default | the command stops | the command stops |
+| `"warn"` | a warning on stderr, and the other files are applied | the command stops |
+
+The warning is a log record, so `--verbosity ERROR` hides it. Any other value of `config_errors` raises
+`ValueError`.
+
 ## Configuration in Code
 
 ### Automatic Configuration Option
@@ -292,7 +325,8 @@ from pyclifer import app_group, CustomConfigOption
 @click_extra.option(
     "--config", "-C",
     cls=CustomConfigOption,
-    help="Custom configuration file location"
+    help="Custom configuration file location",
+    config_errors="warn",  # optional, "error" by default
 )
 @app_group(add_config_option=False)
 def cli():
@@ -345,7 +379,6 @@ click-extra 10. The differences measured between the two:
 | XML file with a single element for a `multiple` option | `Value must be an iterable.` | a list of one value |
 | list written in an INI file | `Value must be an iterable.` | read as a list |
 | `--config` given a directory that holds configuration files | refused | the first file is applied |
-| configuration file that is not valid UTF-8 | the command fails with `UnicodeDecodeError` | the file is ignored without a message |
 | command name colour in plain help | bright white | terminal default |
 | `{env_info}` in a `version_option` message | prints a dictionary | `AttributeError` |
 

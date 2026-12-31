@@ -27,6 +27,7 @@ COVERED: dict[str, str] = {
     "GroupConfig.rich_help_config": f"{_MATRIX}::TestFieldEffects",
     # Bytes written by a real process, stream and environment controlled.
     "GroupConfig.force_utf8_output": f"{_ENCODING}::TestStreamThatIsNotUtf8",
+    "GroupConfig.config_errors": "tests/integration/test_config_errors.py::TestSettingValue",
     # Effect observed on the real log output (items 4 and 11).
     "GroupConfig.use_rich_logging": f"{_OPTIONS}::TestRichLogging",
     "GroupConfig.enable_secrets_filter": f"{_OPTIONS}::TestSecretsFiltering",

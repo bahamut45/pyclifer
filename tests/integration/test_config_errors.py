@@ -1,0 +1,208 @@
+"""Configuration files an application cannot use.
+
+Each case runs in a real process and is judged on what reaches the screen: the file must be named,
+and no traceback shown.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+APP = """
+import json, os
+from pyclifer import Response, app_group, option
+
+@app_group(**json.loads(os.environ["APP_OPTIONS"]))
+def cli():
+    '''Test application.'''
+
+@cli.command()
+@option("--name", default="none")
+def show(name):
+    '''Show the value.'''
+    return Response(success=True, message="ok", data={"name": name})
+
+cli(prog_name="cli")
+"""
+
+GOOD = b'[cli.show]\nname = "good"\n'
+LATIN1 = '[cli.show]\nname = "é"\n'.encode("latin-1")
+
+policies = pytest.mark.parametrize("policy", ["error", "warn"])
+
+
+@pytest.fixture
+def home(tmp_path) -> Path:
+    """An isolated home directory for the application."""
+    return tmp_path / "home"
+
+
+@pytest.fixture
+def config_dir(home) -> Path:
+    """The user configuration directory of the application, holding one good file."""
+    directory = home / ".config" / "cli"
+    directory.mkdir(parents=True)
+    (directory / "a.toml").write_bytes(GOOD)
+    return directory
+
+
+def _latin1(path: Path) -> str:
+    """Write a file that is not UTF-8 and return the cause the message must give."""
+    path.write_bytes(LATIN1)
+    return "not valid UTF-8"
+
+
+def _forbidden(path: Path) -> str:
+    """Write a file nobody may read and return the cause the message must give."""
+    path.write_bytes(GOOD)
+    path.chmod(0)
+    if os.access(path, os.R_OK):
+        pytest.skip("this user can read a file without the permission to")
+    return "Permission denied"
+
+
+unreadable = pytest.mark.parametrize("damage", [_latin1, _forbidden], ids=["latin-1", "no access"])
+
+
+def _run(home: Path, args: list[str], policy: str | None = None) -> tuple[int, str, str]:
+    """Run the application and return its exit code, stdout and stderr."""
+    options: dict[str, str] = {} if policy is None else {"config_errors": policy}
+    env = {key: value for key, value in os.environ.items() if key != "XDG_CONFIG_HOME"}
+    env |= {"HOME": str(home), "APP_OPTIONS": json.dumps(options), "COLUMNS": "1000"}
+    result = subprocess.run(  # noqa: S603 - fixed interpreter, code written in this file
+        [sys.executable, "-I", "-c", APP, *args],
+        capture_output=True,
+        env=env,
+        check=False,
+        timeout=60,
+    )
+    return result.returncode, result.stdout.decode(), result.stderr.decode()
+
+
+class TestReadableFile:
+    """Checking the files first does not lose any of them."""
+
+    @pytest.mark.parametrize(
+        "name", ["my-file.toml", "b[1].toml", "b{1,2}.toml", "b (1)!.toml", "b*?.toml"]
+    )
+    def test_a_file_is_applied_whatever_its_name_holds(self, home, config_dir, name):
+        (config_dir / "a.toml").rename(config_dir / name)
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"])
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert stderr == ""
+
+
+def _says(screen: str, text: str) -> bool:
+    """Tell whether the screen shows a text, however an error panel wrapped it."""
+
+    def bare(value: str) -> str:
+        return "".join(char for char in value if char not in " \n│╭╮╰╯─")
+
+    return bare(text) in bare(screen)
+
+
+@unreadable
+class TestUnreadableDiscoveredFile:
+    """A file of the configuration folder that cannot be read."""
+
+    @pytest.mark.parametrize("policy", [None, "error"], ids=["by default", "error"])
+    def test_the_command_stops_and_names_the_file(self, home, config_dir, damage, policy):
+        cause = damage(config_dir / "b.toml")
+
+        code, stdout, stderr = _run(home, ["show"], policy)
+
+        assert code == 1
+        assert _says(stderr, str(config_dir / "b.toml"))
+        assert _says(stderr, cause)
+        assert "Traceback" not in stderr
+        assert stdout == ""
+
+    def test_warn_leaves_the_file_out_and_applies_the_others(self, home, config_dir, damage):
+        cause = damage(config_dir / "b.toml")
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"], "warn")
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert _says(stderr, str(config_dir / "b.toml"))
+        assert _says(stderr, cause)
+        assert stderr.count(str(config_dir / "b.toml")) == 1
+
+    def test_warn_once_when_no_file_is_left(self, home, config_dir, damage):
+        (config_dir / "a.toml").unlink()
+        damage(config_dir / "b.toml")
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"], "warn")
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "none"
+        assert stderr.count(str(config_dir / "b.toml")) == 1
+
+    def test_structured_output_carries_the_message(self, home, config_dir, damage):
+        cause = damage(config_dir / "b.toml")
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"])
+
+        assert code == 1
+        message = json.loads(stdout)["message"]
+        assert str(config_dir / "b.toml") in message
+        assert cause in message
+        assert "Traceback" not in stderr
+
+    def test_a_bare_call_names_the_file_under_the_help(self, home, config_dir, damage):
+        cause = damage(config_dir / "b.toml")
+
+        code, stdout, stderr = _run(home, [])
+
+        # On a bare call the help screen sets the exit code.
+        assert code == 2
+        assert "Usage:" in stdout
+        assert _says(stderr, str(config_dir / "b.toml"))
+        assert _says(stderr, cause)
+        assert "Traceback" not in stderr
+
+
+@unreadable
+@policies
+class TestUnreadableExplicitFile:
+    """A file the user names with --config stops the command whatever the setting."""
+
+    def test_the_command_stops_and_names_the_file(self, home, tmp_path, damage, policy):
+        cause = damage(tmp_path / "given.toml")
+
+        code, stdout, stderr = _run(
+            home, ["--config", str(tmp_path / "given.toml"), "show"], policy
+        )
+
+        assert code == 1
+        assert _says(stderr, str(tmp_path / "given.toml"))
+        assert _says(stderr, cause)
+        assert "Traceback" not in stderr
+        assert stdout == ""
+
+    def test_structured_output_carries_the_message(self, home, tmp_path, damage, policy):
+        cause = damage(tmp_path / "given.toml")
+        args = ["-o", "json", "--config", str(tmp_path / "given.toml"), "show"]
+
+        code, stdout, stderr = _run(home, args, policy)
+
+        assert code == 1
+        assert cause in json.loads(stdout)["message"]
+        assert "Traceback" not in stderr
+
+
+class TestSettingValue:
+    """config_errors accepts two values only."""
+
+    def test_another_value_is_refused_with_the_expected_ones(self, home):
+        code, _, stderr = _run(home, ["show"], "ignore")
+
+        assert code != 0
+        assert "config_errors must be 'error' or 'warn', got 'ignore'" in stderr

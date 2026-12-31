@@ -157,7 +157,9 @@ class GroupDecorator:
             )(f)
 
         if self.config.add_config_option:
-            f = config_option(show_envvar=self.config.show_envvar)(f)
+            f = config_option(
+                show_envvar=self.config.show_envvar, config_errors=self.config.config_errors
+            )(f)
 
         if self.config.add_verbosity_option:
             f = verbosity_option(

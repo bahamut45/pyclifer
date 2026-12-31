@@ -1,5 +1,6 @@
 """Tests for CustomConfigOption - focusing on custom logic only."""
 
+import os
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -9,7 +10,7 @@ from click_extra.config import ConfigOption
 from click_extra.context import CONF_SOURCE
 
 from pyclifer.core.classes import CustomConfigOption
-from pyclifer.core.decorators import app_group
+from pyclifer.core.decorators import app_group, option
 from pyclifer.testing import invoke
 
 
@@ -621,3 +622,103 @@ class TestCustomConfigOptionConfigLoadedEvent:
             option.load_conf(ctx, option, "ignored")
 
         parent_load_conf.assert_called_once_with(ctx, option, "ignored")
+
+
+class TestCustomConfigOptionUnusableFile:
+    """A file that cannot be read is named, never handed to click-extra."""
+
+    @pytest.fixture
+    def app_dir(self, tmp_path, monkeypatch):
+        """Point the user config directory of the app named cli to an empty folder."""
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        directory = tmp_path / "cli"
+        directory.mkdir()
+        return directory
+
+    @staticmethod
+    def _make_app(**group_kwargs):
+        """Build an app named cli with one command printing its option."""
+
+        @app_group(**group_kwargs)
+        def cli():
+            """App"""
+
+        @cli.command()
+        @option("--name", default="none")
+        def show(name):
+            """Show"""
+            click_extra.echo(f"name={name}")
+
+        return cli
+
+    @staticmethod
+    def _latin1(path: Path) -> None:
+        path.write_bytes('[cli.show]\nname = "é"\n'.encode("latin-1"))
+
+    def test_another_policy_is_refused(self):
+        with pytest.raises(ValueError, match="config_errors must be 'error' or 'warn'"):
+            CustomConfigOption(config_errors="ignore")
+
+    def test_unreadable_file_stops_the_command(self, app_dir):
+        self._latin1(app_dir / "config.toml")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == 1
+        assert "not valid UTF-8" in result.stderr
+
+    def test_warn_keeps_the_readable_files(self, app_dir, caplog):
+        (app_dir / "a.toml").write_text('[cli.show]\nname = "good"\n')
+        self._latin1(app_dir / "b.toml")
+
+        result = invoke(self._make_app(config_errors="warn"), ["show"])
+
+        assert result.exit_code == 0
+        assert "name=good" in result.output
+        assert [r.getMessage() for r in caplog.records if "b.toml" in r.getMessage()] == [
+            f"Cannot read the configuration file {app_dir / 'b.toml'}: not valid UTF-8."
+        ]
+
+    def test_file_without_permission_is_named(self, app_dir):
+        config = app_dir / "config.toml"
+        config.write_text("[cli]\n")
+        config.chmod(0)
+        if os.access(config, os.R_OK):
+            pytest.skip("this user can read a file without the permission to")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == 1
+        assert "Permission denied" in result.stderr
+
+    def test_binary_format_is_not_read_as_text(self, app_dir):
+        (app_dir / "config.sqlite").write_bytes(b"\xff\xfe")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert "not valid UTF-8" not in result.stderr
+
+    def test_warn_once_when_no_file_is_left(self, app_dir, caplog):
+        self._latin1(app_dir / "config.toml")
+
+        result = invoke(self._make_app(config_errors="warn"), ["show"])
+
+        assert result.exit_code == 0
+        assert "name=none" in result.output
+        assert len([r for r in caplog.records if "config.toml" in r.getMessage()]) == 1
+
+    def test_broken_link_is_left_alone(self, app_dir):
+        (app_dir / "broken.toml").symlink_to(app_dir / "missing.toml")
+        (app_dir / "config.toml").write_text('[cli.show]\nname = "good"\n')
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == 0
+        assert "name=good" in result.output
+
+    def test_outside_a_command_the_setting_applies(self, tmp_path):
+        self._latin1(tmp_path / "config.toml")
+        option_ = CustomConfigOption(["--config"])
+
+        with pytest.raises(click_extra.ClickException, match="not valid UTF-8"):
+            list(option_.search_and_read_file(str(tmp_path / "config.toml")))
