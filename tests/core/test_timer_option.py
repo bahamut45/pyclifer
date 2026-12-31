@@ -1,5 +1,8 @@
 """Tests for the timer option integration in app_group."""
 
+import re
+from time import sleep
+
 import click
 
 from pyclifer.core import app_group
@@ -83,3 +86,49 @@ class TestTimerJsonOutput:
         """No 'Execution time:' text line is printed in JSON mode."""
         result = invoke(_make_timed_app(output_format_default="json"), ["--time", "run"])
         assert "Execution time:" not in result.output
+
+
+def _run_reentrant_app(outer_args: list[str], inner_args: list[str]) -> list[float]:
+    """Run a command that sleeps then calls its own app, return the printed durations."""
+
+    @app_group(timer=True)
+    def app():
+        """App that calls itself."""
+
+    @app.command()
+    def outer():
+        """Sleep then call the app again."""
+        sleep(0.3)
+        app.main(inner_args, standalone_mode=False)
+
+    @app.command()
+    def inner():
+        """Do nothing."""
+
+    result = invoke(app, outer_args)
+    assert result.exit_code == 0, result.output
+    return [float(value) for value in re.findall(r"Execution time: ([\d.]+)", result.output)]
+
+
+class TestTimerNestedInvocation:
+    """Tests for --time when a command calls its own application again."""
+
+    def test_outer_duration_covers_the_nested_invocation(self):
+        """Each invocation measures its own duration."""
+        durations = _run_reentrant_app(["--time", "outer"], ["--time", "inner"])
+
+        inner_duration, outer_duration = durations
+        assert inner_duration < 0.3
+        assert outer_duration >= 0.3
+
+    def test_nested_json_format_does_not_silence_the_outer_timer(self):
+        """The outer timer follows the outer output format, here table."""
+        durations = _run_reentrant_app(["--time", "outer"], ["--time", "-o", "json", "inner"])
+
+        assert len(durations) == 1
+
+    def test_nested_table_format_does_not_unmute_the_outer_timer(self):
+        """The outer timer follows the outer output format, here json."""
+        durations = _run_reentrant_app(["--time", "-o", "json", "outer"], ["--time", "inner"])
+
+        assert len(durations) == 1

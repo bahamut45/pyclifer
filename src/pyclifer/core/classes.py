@@ -4,6 +4,7 @@ import copy
 import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -75,28 +76,32 @@ class PycliferTimerOption(TimerOption):
     into the Response by returns_response instead.
     """
 
-    # noinspection PyAttributeOutsideInit
     def init_timer(
         self, ctx: click_extra.Context, param: click_extra.Parameter, value: bool
     ) -> None:
-        """Register the timer and store the context for deferred format check."""
+        """Start the timer of this invocation and print it when its context closes."""
         if not value:
             return
-        self.start_time = perf_counter()
-        self._close_ctx = ctx
-        ctx.meta["click_extra.start_time"] = self.start_time
-        ctx.call_on_close(self.print_timer)
+        start_time = perf_counter()
+        ctx.meta["click_extra.start_time"] = start_time
+        # The option object is shared by every invocation of the application, so the
+        # state of one run is bound to its closing callback and never stored on self.
+        ctx.call_on_close(partial(self.print_timer, start_time, ctx))
 
-    def print_timer(self) -> None:
+    def print_timer(self, start_time: float, ctx: click_extra.Context) -> None:
         """Print elapsed time unless the output format is json or yaml.
 
         Output format is read at close time so that eager option processing
         order does not matter — meta is fully populated by then.
+
+        Args:
+            start_time: Value of perf_counter when the invocation started.
+            ctx: Context of the invocation, used to read its output format.
         """
-        output_format = self._close_ctx.find_root().meta.get("pyclifer.output_format", "table")
+        output_format = ctx.find_root().meta.get("pyclifer.output_format", "table")
         if output_format in ("json", "yaml"):
             return
-        elapsed = perf_counter() - self.start_time
+        elapsed = perf_counter() - start_time
         click_extra.echo(f"Execution time: {elapsed:.3f} seconds.")
 
 
