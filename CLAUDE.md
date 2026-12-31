@@ -99,10 +99,12 @@ Implementation process per spec item:
 2. Apply TDD: write a failing test first, watch it fail, then write minimal code to pass
 3. Run `ruff check` and `ruff format` before committing
 4. Run `python -m pytest tests/ -v` and confirm all tests pass
-5. Stage code, tests, the spec file (with `✅` prefix on the item heading) **and** `STATUS.md` together
-6. Commit everything in one commit using the format defined in `.claude/CLAUDE.md` → "Commit message format"
-7. Get user validation before merging
-8. Merge into `main` and delete the feature branch
+5. Check the documentation: update the pages the change affects in the same commit, or report
+   which pages were checked and why none changes
+6. Stage code, tests, docs, the spec file (with `✅` prefix on the item heading) **and** `STATUS.md` together
+7. Commit everything in one commit using the format defined in `.claude/CLAUDE.md` → "Commit message format"
+8. Get user validation before merging
+9. Merge into `main` and delete the feature branch
 
 ## Commands
 
