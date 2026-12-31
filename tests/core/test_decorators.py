@@ -1,5 +1,7 @@
 """Tests for GroupDecorator configuration branches and option factory functions."""
 
+import subprocess
+import sys
 from unittest.mock import MagicMock, patch
 
 import click
@@ -1784,3 +1786,36 @@ class TestOptionWithPycliferSubclass:
 
         with pytest.raises(TypeError, match="OnlyKwargs does not accept is_global"):
             option("--x", cls=OnlyKwargs, is_global=True)
+
+
+class TestCommandWithItsOwnVersionOption:
+    """A command carrying version_option runs in a process that loaded no test tooling."""
+
+    APP = (
+        "import sys\n"
+        "from pyclifer import app_group, version_option\n"
+        "@app_group(name='probe')\n"
+        "def cli():\n"
+        "    pass\n"
+        "@cli.command()\n"
+        "@version_option(version='9.9')\n"
+        "def own():\n"
+        "    print('own ran')\n"
+        "cli(sys.argv[1:], prog_name='probe')\n"
+    )
+
+    @pytest.mark.parametrize(
+        ("args", "expected"),
+        [(["own"], "own ran"), (["own", "--version"], "probe, version 9.9")],
+    )
+    def test_command_runs_outside_a_test_runner(self, args, expected):
+        # A new interpreter: pytest has already imported what the command would be missing.
+        result = subprocess.run(  # noqa: S603 - fixed interpreter, code written in this file
+            [sys.executable, "-I", "-c", self.APP, *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == expected

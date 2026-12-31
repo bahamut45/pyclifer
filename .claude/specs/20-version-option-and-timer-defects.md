@@ -31,11 +31,12 @@ exporté par `pyclifer`.
 
 La spec 18 garde Python 3.10, qui installe click-extra 9.5.1 : la parade reste nécessaire.
 
-### Item 1 : parade au plantage
+### ✅ Item 1 : parade au plantage
 
 - Test en échec : lancer le cas dans un **vrai processus**, qui n'a chargé aucun module de test.
-- Importer `click.testing`, seulement quand c'est utile si possible (click-extra `<10`, ou usage de
-  `version_option`). L'emplacement qui évite le coût au démarrage n'est **pas testé**.
+- Fait : `core/decorators.py` importe `click.testing` sans condition. Une condition sur la version
+  de click-extra serait une branche morte tant que la contrainte est `<10` ; la spec 18 pourra
+  l'ajouter. Le coût au démarrage (environ 20 ms) est accepté d'ici là.
 
 ## Défaut 2 : `--time` faux en invocation imbriquée
 

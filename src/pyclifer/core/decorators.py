@@ -9,6 +9,8 @@ from dataclasses import fields
 from time import perf_counter
 from typing import Any, TypeVar, cast
 
+# click-extra 9 reads click.testing without importing it: a command with version_option crashes.
+import click.testing  # noqa: F401
 import click_extra
 import yaml
 from click.exceptions import Exit as ClickExit  # click_extra does not re-export Exit
