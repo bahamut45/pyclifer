@@ -86,6 +86,10 @@ Specs live in `.claude/specs/`. When a spec is fully implemented, move it to
 As each item is completed, prefix its heading with `✅` in the spec file.
 When all items are marked, archive the spec.
 
+`.claude/specs/STATUS.md` lists the open specs, their progress, the order to do them in and the
+reason for each position. Update it in the same commit as each completed item, and whenever a spec
+is created, archived or reordered. Every position has a written reason.
+
 When a spec file is created, commit it immediately before any implementation:
 `📝 docs(specs): add <spec-name> spec`
 
@@ -95,7 +99,7 @@ Implementation process per spec item:
 2. Apply TDD: write a failing test first, watch it fail, then write minimal code to pass
 3. Run `ruff check` and `ruff format` before committing
 4. Run `python -m pytest tests/ -v` and confirm all tests pass
-5. Stage code, tests, **and** the spec file (with `✅` prefix on the item heading) together
+5. Stage code, tests, the spec file (with `✅` prefix on the item heading) **and** `STATUS.md` together
 6. Commit everything in one commit using the format defined in `.claude/CLAUDE.md` → "Commit message format"
 7. Get user validation before merging
 8. Merge into `main` and delete the feature branch
