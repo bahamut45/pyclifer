@@ -33,6 +33,8 @@ Base Click group class used by `app_group` and `group`. Composes
 Extends click-extra's config option with multi-location Linux config file search
 (`/etc/<app>/`, `~/.config/<app>/`, etc.). It also emits the `config.loaded` event on its group
 once the configuration is resolved (see [Lifecycle events](../how-to/lifecycle-events.md)).
+A file it cannot read is named in an error, or in a warning with `config_errors="warn"` (see
+[Files That Cannot Be Read](../configuration.md#files-that-cannot-be-read)).
 
 ::: pyclifer.CustomConfigOption
 

@@ -4,6 +4,7 @@ import copy
 import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from fnmatch import fnmatch
 from functools import partial
 from pathlib import Path
 from time import perf_counter
@@ -13,9 +14,10 @@ import click_extra
 from boltons.iterutils import flatten, unique
 from boltons.urlutils import URL
 from click_extra import TimerOption, get_app_dir, get_current_context
-from click_extra.config import ConfigOption
+from click_extra.config import ConfigFormat, ConfigOption
 from extra_platforms import is_linux
 from rich_click import RichGroup, RichHelpConfiguration
+from wcmatch import glob
 
 from .events import CONFIG_LOADED, PENDING_ERROR_META
 from .mixins import (
@@ -27,6 +29,23 @@ from .mixins import (
 )
 from .mixins.events import EventHandler
 from .output.exit_codes import ExitCode
+
+_log = logging.getLogger(__name__)
+
+CONFIG_ERROR_POLICIES = ("error", "warn")
+_CONFIG_EXPLICIT = "pyclifer.config_explicit"
+_CONFIG_REPORTED = "pyclifer.config_reported"
+_EXPLICIT_SOURCES = (
+    click_extra.ParameterSource.COMMANDLINE,
+    click_extra.ParameterSource.ENVIRONMENT,
+    click_extra.ParameterSource.PROMPT,
+)
+# Formats read from the file itself and not from its text: they may be binary.
+_BINARY_FORMATS = (ConfigFormat.SQLITE, ConfigFormat.PLIST)
+
+
+class _FoundFile(str):
+    """Path of a file already found, searched as is and never read as a pattern."""
 
 
 class PycliferOption(StoreInMetaMixin, click_extra.Option):
@@ -142,15 +161,26 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
     cross-platform compatibility.
     """
 
-    def __init__(self, *args: Any, is_global: bool = False, **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, is_global: bool = False, config_errors: str = "error", **kwargs: Any
+    ) -> None:
         """Initialize the custom config option.
 
         Args:
             *args: Positional arguments.
             is_global: If True, this option will be propagated to subcommands.
+            config_errors: What an unusable discovered file does: "error" stops the command,
+                "warn" leaves the file out with a warning. A file given to the option itself
+                always stops the command.
             **kwargs: Keyword arguments.
+
+        Raises:
+            ValueError: When config_errors is neither "error" nor "warn".
         """
+        if config_errors not in CONFIG_ERROR_POLICIES:
+            raise ValueError(f"config_errors must be 'error' or 'warn', got {config_errors!r}")
         self.is_global = is_global
+        self.config_errors = config_errors
         super().__init__(*args, **kwargs)
 
     def load_conf(
@@ -163,7 +193,13 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             param: The parameter being processed.
             path_pattern: The configuration path pattern, or the no-config sentinel.
         """
-        super().load_conf(ctx, param, path_pattern)
+        ctx.meta[_CONFIG_EXPLICIT] = ctx.get_parameter_source(param.name) in _EXPLICIT_SOURCES
+        try:
+            super().load_conf(ctx, param, path_pattern)
+        except click_extra.ClickException as error:
+            # click-extra swallows this on a bare call: keep it for the group to report.
+            ctx.meta[PENDING_ERROR_META] = error
+            raise
         if ctx.resilient_parsing or not isinstance(ctx.command, EventsMixin):
             return
         # A bare call can visit this option twice (click-extra preloads it to read
@@ -225,7 +261,9 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
 
         click-extra sorts the matches of a single pattern alphabetically, which would
         override the priority order built by default_pattern (system before user).
-        Searching sub-patterns one at a time keeps that order.
+        Searching sub-patterns one at a time keeps that order. Files that cannot be read
+        are reported instead of being handed to click-extra, which would crash on them or
+        skip them without a word, depending on its version.
 
         Args:
             pattern: Pipe-separated glob patterns, or a single pattern or URL.
@@ -235,18 +273,97 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
 
         Raises:
             FileNotFoundError: When no sub-pattern matches any file.
+            ClickException: When a file cannot be read and that stops the command.
         """
         found = False
         for sub_pattern in pattern.split("|"):
-            try:
-                for result in super().search_and_read_file(sub_pattern):
-                    found = True
-                    yield result
-            except FileNotFoundError:
-                # This sub-pattern matched nothing; the next one may still match.
-                continue
+            for target in self._readable_targets(sub_pattern):
+                try:
+                    for result in super().search_and_read_file(target):
+                        found = True
+                        yield result
+                except FileNotFoundError:
+                    # This target matched nothing; the next one may still match.
+                    continue
         if not found:
             raise FileNotFoundError(f"No file found matching {pattern}")
+
+    def parent_patterns(self, pattern: str) -> Iterator[tuple[str | None, str]]:
+        """Generate the folders to search and the file pattern to look for in each.
+
+        A file already found is looked for in its own folder, under its escaped name.
+        Escaping its whole path would turn it into another path for click-extra.
+
+        Args:
+            pattern: A location pattern, or a file already found.
+
+        Yields:
+            Pairs of search folder and file pattern.
+        """
+        if isinstance(pattern, _FoundFile):
+            path = Path(pattern)
+            yield str(path.parent), glob.escape(path.name)
+            return
+        yield from super().parent_patterns(pattern)
+
+    def _readable_targets(self, pattern: str) -> Iterator[str]:
+        """Yield what click-extra can safely read for one pattern."""
+        files = [] if pattern.startswith(("http://", "https://")) else self._local_files(pattern)
+        if not files:
+            # A URL, a stream, a folder or nothing at all: click-extra keeps its own handling.
+            yield pattern
+            return
+        for path in files:
+            cause = self._why_unreadable(path)
+            if cause is None:
+                yield _FoundFile(path)
+            else:
+                self._report_unusable(path, cause)
+
+    def _local_files(self, pattern: str) -> list[Path]:
+        """Return the files matching a pattern, found and ordered as click-extra does."""
+        files = []
+        for root_dir, file_pattern in self.parent_patterns(pattern):
+            base = Path(root_dir) if root_dir else Path()
+            matches = glob.iglob(file_pattern, root_dir=root_dir, flags=self.search_pattern_flags)
+            for match in sorted(matches):
+                path = (base / match).resolve()
+                if path.is_file():
+                    files.append(path)
+        return files
+
+    def _why_unreadable(self, path: Path) -> str | None:
+        """Return why a file cannot be read, or None when it can."""
+        as_text = any(
+            fnmatch(path.name, name_pattern)
+            for file_format, name_patterns in self.file_format_patterns.items()
+            if file_format not in _BINARY_FORMATS
+            for name_pattern in name_patterns
+        )
+        try:
+            if as_text:
+                path.read_text(encoding="utf-8")
+            else:
+                with path.open("rb"):
+                    pass
+        except UnicodeDecodeError:
+            return "not valid UTF-8"
+        except OSError as error:
+            return error.strerror or str(error)
+        return None
+
+    def _report_unusable(self, path: Path, cause: str) -> None:
+        """Stop the command or warn about a file that cannot be used."""
+        message = f"Cannot read the configuration file {path}: {cause}."
+        ctx = get_current_context(silent=True)
+        meta = ctx.meta if ctx is not None else {}
+        if meta.get(_CONFIG_EXPLICIT) or self.config_errors == "error":
+            raise click_extra.ClickException(message)
+        # The same file can be searched twice in one run: warn about it once.
+        reported = meta.setdefault(_CONFIG_REPORTED, set())
+        if path not in reported:
+            reported.add(path)
+            _log.warning(message)
 
     def read_and_parse_conf(
         self, pattern: str
@@ -386,6 +503,8 @@ class GroupConfig:
 
     # Feature flags
     add_config_option: bool = False
+    # What a configuration file that cannot be read does: "error" or "warn".
+    config_errors: str = "error"
     add_verbosity_option: bool = False
     add_log_file_option: bool = False
     add_version_option: bool = False
