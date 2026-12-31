@@ -79,8 +79,8 @@ Decisions the maintainer has stated; follow them and raise a conflict instead of
 
 Specs and bugs are GitHub issues. No spec file and no progress file is kept in the repository.
 
-- One issue per spec and one per bug, written in French with a short `**In English:**` summary at
-  the top. Error messages and code are copied verbatim. Code, comments, commit messages and
+- One issue per spec (label `spec`) and one per bug (label `bug`), written in French with a short
+  `**In English:**` summary at the top. Error messages and code are copied verbatim. Code, comments, commit messages and
   documentation stay in English.
 - The body of a spec issue is the current spec, with one checkbox per item. Edit the body when a
   decision or a measurement changes it, and add no comments. When the maintainer comments, put what
