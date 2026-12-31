@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from rich.console import Console
 from rich.panel import Panel
+from rich.protocol import is_renderable
 from rich.table import Table
+from rich.text import Text
 
 if TYPE_CHECKING:
     from pyclifer.core.models import BaseModel
 
     from .responses import OperationResult, Response
     from .tables import CliTable, CliTableColumn
+
+
+def _table_value(value: Any) -> Any:
+    """Treat inferred text as literal data and leave typed values to CliTable"""
+    if value is None or isinstance(value, (int, date)):
+        return value
+    if isinstance(value, str) or not is_renderable(value):
+        return Text(str(value))
+    return value
 
 
 class ResponseRenderer(Protocol):  # pragma: no cover
@@ -113,8 +125,8 @@ class BaseRenderer:
         return []
 
     def get_columns(self) -> list[str]:
-        """Return a copy of the declared columns list, falling back to fields."""
-        return list(self.columns) or list(self.fields)
+        """Return declared columns, falling back to explicit fields or model fields."""
+        return list(self.columns) or self.get_fields()
 
     def _result_to_row(self, result: OperationResult, columns: list[str]) -> dict:
         """Extract a row dict from an OperationResult for the given column names.
@@ -211,7 +223,7 @@ class BaseRenderer:
         return "red" if not result.success else None
 
     def table(self, response: Response) -> CliTable:
-        """Build a CliTable from response.data["results"] using self.columns.
+        """Build a table using declared columns, model fields or operation outcomes.
 
         Args:
             response: The command response carrying the result list.
@@ -224,14 +236,26 @@ class BaseRenderer:
         # responses.py (which imports BaseRenderer for its renderer field).
         from .tables import CliTable, CliTableColumn  # noqa: PLC0415
 
+        results = self._results_of(response)
+        title = self.rich_title or response.message or None
         cols = self.get_columns()
+        model_only = self.model_class is not None and not self.columns and not self.fields
+        inferred = not cols or model_only
+        if inferred and (not response.success or not self.rich_title):
+            title = Text(response.message) if response.message else None
+        if not cols or (model_only and all(r.data is None for r in results)):
+            cols = ["item", "success", "message"]
+            rows = [{col: getattr(r, col) for col in cols} for r in results]
+        else:
+            if model_only and any(r.data is None for r in results):
+                cols = list(dict.fromkeys([*cols, "item", "message"]))
+            rows = [self._result_to_row(r, cols) for r in results]
+        if inferred:
+            rows = [{key: _table_value(value) for key, value in row.items()} for row in rows]
         fields_dict: dict[str, CliTableColumn] = {
             col: CliTableColumn(header=col.replace("_", " ").title()) for col in cols
         }
-        results = self._results_of(response)
-        rows = [self._result_to_row(r, cols) for r in results]
         row_styles = [self._row_style(r) for r in results]
-        title = self.rich_title or response.message or None
         return CliTable(
             fields=fields_dict,
             rows=rows,

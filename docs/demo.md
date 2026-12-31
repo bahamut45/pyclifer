@@ -30,7 +30,8 @@ You will see two sub-groups (`tasks` and `users`) and the global options inherit
 pyclifer demo tasks add --title "Fix login bug" --priority high
 ```
 
-A Rich panel titled **Task added** appears with the new task id and a success message.
+The default table shows the new task id, a success indicator and a message.
+Use `-o rich` to display the **Task added** panel instead.
 Add a few more tasks to work with:
 
 ```bash
@@ -92,7 +93,8 @@ Copy an id from the list output:
 pyclifer demo tasks show <task-id>
 ```
 
-A Rich detail panel appears with every field and a colored status/priority badge.
+The table shows the task fields. Add `-o rich` to see a detail panel with colored
+status and priority badges.
 
 ### Error handling
 
@@ -146,8 +148,8 @@ pyclifer demo tasks show "bad-id" -o json
 pyclifer demo tasks sync
 ```
 
-A live progress bar animates as 8 tasks are imported one by one. When the stream closes,
-a green rule prints the total count.
+The default table shows all eight results once the sync finishes.
+Use `pyclifer demo tasks sync -o rich` for a live progress bar and a final count.
 
 Switch to JSON to consume the same operation in a script:
 

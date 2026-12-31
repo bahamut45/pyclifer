@@ -476,7 +476,114 @@ class TestFirstResult:
 # ---------------------------------------------------------------------------
 
 
+def _render_table(renderer: BaseRenderer, results: list[OperationResult]) -> str:
+    console = Console(width=120, color_system=None)
+    with console.capture() as output:
+        console.print(renderer.table(_response(results, renderer)))
+    return output.get()
+
+
 class TestTable:
+    def test_default_table_shows_each_item_and_failure_message(self) -> None:
+        output = _render_table(BaseRenderer(), [_ok("alice"), _err("bob", "boom")])
+        assert "alice" in output
+        assert "bob" in output
+        assert "boom" in output
+
+    def test_default_table_title_keeps_response_message_literal(self) -> None:
+        response = Response.from_results([OperationResult.ok("single")], message="Saved [/red]")
+        console = Console(width=120, color_system=None)
+        with console.capture() as output:
+            console.print(BaseRenderer().table(response))
+        assert "Saved [/red]" in output.get()
+
+    def test_default_table_title_prefers_explicit_rich_markup(self) -> None:
+        class ActionRenderer(BaseRenderer):
+            rich_title = "[bold]Saved[/bold]"
+
+        response = Response.from_results([OperationResult.ok("single")], message="All done")
+        console = Console(width=120, color_system=None)
+        with console.capture() as output:
+            console.print(ActionRenderer().table(response))
+        assert "Saved" in output.get()
+        assert "[bold]" not in output.get()
+        assert "All done" not in output.get()
+
+    @pytest.mark.parametrize("tag", ["[red]", "[/red]"])
+    def test_default_table_keeps_literal_markup(self, tag: str) -> None:
+        result = _err(f"file{tag}", f"Missing {tag} marker")
+        output = _render_table(BaseRenderer(), [result])
+        assert result.item in output
+        assert result.message in output
+
+    @pytest.mark.parametrize("tag", ["[red]", "[/red]"])
+    def test_model_only_table_keeps_literal_markup(self, tag: str) -> None:
+        class ArticleRenderer(BaseRenderer):
+            model_class = _ArticleModel
+
+        article = _ArticleModel(id=42, title=f"Fix {tag} button", status="draft")
+        output = _render_table(ArticleRenderer(), [OperationResult.ok("post", data=article)])
+        assert article.title in output
+
+    def test_inferred_columns_preserve_rich_renderables(self) -> None:
+        class ArticleRenderer(BaseRenderer):
+            model_class = _ArticleModel
+
+        result = _ok("post", id=42, title=Panel("Headline", expand=False), status="draft")
+        assert "Headline" in _render_table(ArticleRenderer(), [result])
+
+    def test_failed_default_table_does_not_claim_success(self) -> None:
+        class ActionRenderer(BaseRenderer):
+            rich_title = "Task deleted"
+            failure_message = "Task not found"
+
+        output = _render_table(ActionRenderer(), [_err("bad-id", "not found")])
+        assert "Task deleted" not in output
+        assert "bad-id" in output
+
+    def test_model_only_table_shows_model_fields(self) -> None:
+        class Article(_ArticleModel):
+            tags: list[str]
+
+        class ArticleRenderer(BaseRenderer):
+            model_class = Article
+
+        article = Article(id=42, title="Hello", status="draft", tags=["docs", "news"])
+        output = _render_table(ArticleRenderer(), [OperationResult.ok("post", data=article)])
+        for value in ("42", "Hello", "draft", "docs", "news"):
+            assert value in output
+
+    def test_model_only_table_keeps_payload_and_failure_in_mixed_batch(self) -> None:
+        class ArticleRenderer(BaseRenderer):
+            model_class = _ArticleModel
+
+        article = _ArticleModel(id=42, title="Hello", status="draft")
+        results = [OperationResult.ok("post", data=article), _err("missing", "not found")]
+        output = _render_table(ArticleRenderer(), results)
+        assert "Hello" in output
+        assert "missing" in output
+        assert "not found" in output
+
+    def test_model_only_table_keeps_success_without_payload_in_mixed_batch(self) -> None:
+        class ArticleRenderer(BaseRenderer):
+            model_class = _ArticleModel
+
+        article = _ArticleModel(id=42, title="Hello", status="draft")
+        unchanged = OperationResult.ok("other-post", message="Already up to date")
+        results = [OperationResult.ok("post", data=article), unchanged]
+        output = _render_table(ArticleRenderer(), results)
+        assert article.title in output
+        assert unchanged.item in output
+        assert unchanged.message in output
+
+    def test_model_only_table_shows_failure_without_payload(self) -> None:
+        class ArticleRenderer(BaseRenderer):
+            model_class = _ArticleModel
+
+        output = _render_table(ArticleRenderer(), [_err("post", "not found")])
+        assert "post" in output
+        assert "not found" in output
+
     def test_table_failed_row_styled_red(self) -> None:
         ok = OperationResult.ok("a")
         err = OperationResult.error("b", "fail")

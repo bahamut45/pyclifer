@@ -333,6 +333,14 @@ class ArticleRenderer(BaseRenderer):
 
 `model_class` is a shorthand — explicit `fields` always takes precedence if both are set.
 
+Tables use `columns`, then `fields`, then the fields of `model_class`. With none of
+these declared, the table shows each operation's `item`, `success` and `message`.
+A renderer that declares only `model_class` also uses these columns when every
+result has `data=None`. For a mixed batch, the table keeps the model fields and
+includes `item` and `message` so you can identify operations without a payload.
+Inferred tables display cell text and response messages literally, including
+square brackets. An explicit `rich_title` can still use Rich markup.
+
 #### Date formatting in tables
 
 `table()` formats `datetime` and `date` values using:
