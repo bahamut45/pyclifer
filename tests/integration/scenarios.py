@@ -9,6 +9,7 @@ _MATRIX = "tests/integration/test_group_config_matrix.py"
 _OPTIONS = "tests/integration/test_automatic_options.py"
 _PROPAGATION = "tests/integration/test_propagation.py"
 _PUBLIC_API = "tests/integration/test_public_api.py"
+_ENCODING = "tests/integration/test_output_encoding.py"
 
 # Feature name -> "path/to/test_file.py::TestClass" that exercises it.
 COVERED: dict[str, str] = {
@@ -24,6 +25,8 @@ COVERED: dict[str, str] = {
     "GroupConfig.exit_codes_class": f"{_MATRIX}::TestFieldEffects",
     "GroupConfig.unhandled_exception_log_level": f"{_MATRIX}::TestFieldEffects",
     "GroupConfig.rich_help_config": f"{_MATRIX}::TestFieldEffects",
+    # Bytes written by a real process, stream and environment controlled.
+    "GroupConfig.force_utf8_output": f"{_ENCODING}::TestStreamThatIsNotUtf8",
     # Effect observed on the real log output (items 4 and 11).
     "GroupConfig.use_rich_logging": f"{_OPTIONS}::TestRichLogging",
     "GroupConfig.enable_secrets_filter": f"{_OPTIONS}::TestSecretsFiltering",

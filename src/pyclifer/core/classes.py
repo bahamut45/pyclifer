@@ -18,7 +18,13 @@ from extra_platforms import is_linux
 from rich_click import RichGroup, RichHelpConfiguration
 
 from .events import CONFIG_LOADED, PENDING_ERROR_META
-from .mixins import EventsMixin, GlobalOptionsMixin, HandleResponseMixin, StoreInMetaMixin
+from .mixins import (
+    EventsMixin,
+    GlobalOptionsMixin,
+    HandleResponseMixin,
+    OutputEncodingMixin,
+    StoreInMetaMixin,
+)
 from .mixins.events import EventHandler
 from .output.exit_codes import ExitCode
 
@@ -105,7 +111,9 @@ class PycliferTimerOption(TimerOption):
         click_extra.echo(f"Execution time: {elapsed:.3f} seconds.")
 
 
-class PycliferExtraGroup(EventsMixin, HandleResponseMixin, GlobalOptionsMixin, click_extra.Group):
+class PycliferExtraGroup(
+    OutputEncodingMixin, EventsMixin, HandleResponseMixin, GlobalOptionsMixin, click_extra.Group
+):
     """Custom group extending click-extra's Group that propagates global options.
 
     click_extra.Group was named ExtraGroup before click-extra 8.0.0; the pyclifer name
@@ -113,7 +121,9 @@ class PycliferExtraGroup(EventsMixin, HandleResponseMixin, GlobalOptionsMixin, c
     """
 
 
-class PycliferRichGroup(EventsMixin, HandleResponseMixin, GlobalOptionsMixin, RichGroup):
+class PycliferRichGroup(
+    OutputEncodingMixin, EventsMixin, HandleResponseMixin, GlobalOptionsMixin, RichGroup
+):
     """Custom group based on rich-click that propagates global options."""
 
 
@@ -407,6 +417,10 @@ class GroupConfig:
 
     # Exit codes
     exit_codes_class: type[ExitCode] = ExitCode
+
+    # Switch stdout and stderr to UTF-8 when they do not speak it, unless the user set
+    # PYTHONIOENCODING. Applied by app_group only.
+    force_utf8_output: bool = True
 
     # Security
     sensitive_fields: list[str] = field(default_factory=list)

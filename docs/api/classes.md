@@ -22,7 +22,7 @@ Extends `click.Option` with `is_global`, `context`, and env-var binding support.
 ## PycliferGroup
 
 Base Click group class used by `app_group` and `group`. Composes
-`EventsMixin` + `HandleResponseMixin` + `GlobalOptionsMixin`.
+`OutputEncodingMixin` + `EventsMixin` + `HandleResponseMixin` + `GlobalOptionsMixin`.
 
 ::: pyclifer.PycliferGroup
 

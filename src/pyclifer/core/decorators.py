@@ -31,6 +31,7 @@ from .classes import (
 from .context import BaseContext
 from .log.config import PycliferVerbosityOption, configure_rich_logging, create_log_file_callback
 from .log.levels import PYCLIFER_LOG_LEVELS
+from .mixins import apply_output_encoding
 from .output.exit_codes import ExitCode, validate_exit_codes_class
 from .output.formats import OUTPUT_FORMATS, validate_output_format
 from .output.responses import Response
@@ -243,6 +244,10 @@ class GroupDecorator:
         ) -> click_extra.Context:
             """Apply all make_context hooks in a single wrapper."""
             # --- pre-call ---
+
+            # Concern 6 — output encoding, before any eager option or help can print
+            if parent is None and self.configures_logging:
+                apply_output_encoding(self.config.force_utf8_output)
 
             # Concern 0 — help short-circuit: if --help/-h appears after the
             # subcommand boundary, inject resilient_parsing=True so Click skips
@@ -592,6 +597,8 @@ def app_group(**kwargs: Any) -> Callable[[Callable[..., Any]], click_extra.Group
     - `output_format_default` (str): the format the whole application answers in
       (json, yaml, table, rich, raw, text). It is the default of `--output-format`, and the
       fixed format when the option is not exposed. Any other value raises ValueError.
+    - `force_utf8_output` (bool): switch stdout and stderr to UTF-8 when they do not speak it.
+      Defaults to True; PYTHONIOENCODING, when the user set it, always wins.
 
     Args:
         **kwargs: GroupConfig fields or Click group arguments.

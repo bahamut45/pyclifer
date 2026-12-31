@@ -42,6 +42,9 @@ Key parameters:
   errors. It only changes how the help is drawn: the group exposes the same options either way, and
   click-extra's own default options (`--color`, `--theme`, `--show-params`, ...) are not added. Pass
   `params=[...]` to add options of your own.
+- `force_utf8_output` — `True` by default. An application then switches stdout and stderr to UTF-8 when
+  they use another encoding. `PYTHONIOENCODING`, when the user set it, always wins. Only `@app_group`
+  applies it. See [Output Encoding](../output-formatting.md#output-encoding).
 - `handle_response` — `True` by default on an application: every command returning a `Response`
   has it printed in the output format. `False` opts the application out. See `HandleResponseMixin`
   for the three values and how a sub-group inherits or opts out.

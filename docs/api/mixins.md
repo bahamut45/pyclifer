@@ -22,6 +22,16 @@ registration.
 
 ---
 
+## OutputEncodingMixin
+
+Remembers how stdout and stderr were set before a pyclifer group ran, so that the
+`force_utf8_output` policy of `@app_group` can be applied to what the user's platform gave, whatever
+click-extra changed in between. See [Output Encoding](../output-formatting.md#output-encoding).
+
+::: pyclifer.core.mixins.encoding.OutputEncodingMixin
+
+---
+
 ## GlobalOptionsMixin
 
 Propagates options from a parent group to all child commands and subgroups at registration time.
