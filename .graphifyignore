@@ -39,6 +39,3 @@ docs/_build/
 
 # graphify's own output
 graphify-out/
-
-# Archived specs - historical design rationale, noisy for the live graph
-.claude/specs/archived/

@@ -47,8 +47,7 @@ decision on what it prints. Use a throwaway script in the scratchpad, outside th
   subcommand, with and without a config file), not only the case that motivated the change.
 - Specs, docs and messages state only what was measured. Mark anything untested as untested, and
   test it before implementing the item that depends on it.
-- When a measurement contradicts a spec or an earlier statement, say so and correct the spec in
-  the same commit.
+- When a measurement contradicts a spec or an earlier statement, say so and correct the spec issue.
 - Measure each case in its own process. Logging is global to the process: the first console
   handler counts as "already configured", so several apps in one process leak into each other and
   a "defect" or a "pass" can be an artifact. Compare against `main` (a `git worktree` of it) to
@@ -75,23 +74,22 @@ Decisions the maintainer has stated; follow them and raise a conflict instead of
 - Breaking changes are acceptable before 1.0.
 - For a design choice, give a recommendation, and compare with other CLI frameworks (Typer,
   Cement, Click) by observing them or citing their documentation, not from memory.
-- Fix a defect in the same branch as soon as it is found, after the maintainer chooses between
-  fixing it, documenting it, or deferring it. Each fix has a failing test first and its own commit.
 
-## Spec lifecycle
+## Specs, bugs and releases
 
-Specs live in `.claude/specs/`. When a spec is fully implemented, move it to
-`.claude/specs/archived/` immediately — do not ask for confirmation.
+Specs and bugs are GitHub issues. No spec file and no progress file is kept in the repository.
 
-As each item is completed, prefix its heading with `✅` in the spec file.
-When all items are marked, archive the spec.
-
-`.claude/specs/STATUS.md` lists the open specs, their progress, the order to do them in and the
-reason for each position. Update it in the same commit as each completed item, and whenever a spec
-is created, archived or reordered. Every position has a written reason.
-
-When a spec file is created, commit it immediately before any implementation:
-`📝 docs(specs): add <spec-name> spec`
+- One issue per spec and one per bug, written in French with a short `**In English:**` summary at
+  the top. Error messages and code are copied verbatim. Code, comments, commit messages and
+  documentation stay in English.
+- The body of a spec issue is the current spec, with one checkbox per item. Edit the body when a
+  decision or a measurement changes it, and add no comments. When the maintainer comments, put what
+  is decided into the body.
+- One milestone per release. Its description lists the issues in order, with the reason for each
+  position. An issue that cannot start before another one is marked as blocked by it.
+- A bug joins the current milestone and is handled after its specs, before the release, unless the
+  maintainer defers it. A defect caused by the current item is fixed in that item. Each fix has a
+  failing test first and its own commit.
 
 Implementation process per spec item:
 
@@ -101,10 +99,10 @@ Implementation process per spec item:
 4. Run `python -m pytest tests/ -v` and confirm all tests pass
 5. Check the documentation: update the pages the change affects in the same commit, or report
    which pages were checked and why none changes
-6. Stage code, tests, docs, the spec file (with `✅` prefix on the item heading) **and** `STATUS.md` together
-7. Commit everything in one commit using the format defined in `.claude/CLAUDE.md` → "Commit message format"
-8. Get user validation before merging
-9. Merge into `main` and delete the feature branch
+6. Commit code, tests and docs together, in the format defined in `.claude/CLAUDE.md` → "Commit
+   message format", with `Refs #<issue>` in the body (`Closes #<issue>` on the last item or a bug fix)
+7. Get user validation before merging
+8. Merge into `main`, delete the feature branch and tick the item in the issue
 
 ## Commands
 
