@@ -208,7 +208,9 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
 
         return "|".join(all_patterns)
 
-    def search_and_read_file(self, pattern: str) -> Iterator[tuple[Path | URL, str, str | None]]:
+    def search_and_read_file(
+        self, pattern: str
+    ) -> Iterator[tuple[Path | str | URL, str, str | None]]:
         """Search each pipe-separated sub-pattern in order to preserve priority.
 
         click-extra sorts the matches of a single pattern alphabetically, which would
@@ -236,7 +238,9 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         if not found:
             raise FileNotFoundError(f"No file found matching {pattern}")
 
-    def read_and_parse_conf(self, pattern: str) -> tuple[Path | URL | None, dict[str, Any] | None]:
+    def read_and_parse_conf(
+        self, pattern: str
+    ) -> tuple[Path | str | URL | None, dict[str, Any] | None]:
         """Read every matching file and deep-merge them, the last one winning.
 
         Sub-patterns are read in order, from the lowest to the highest priority
