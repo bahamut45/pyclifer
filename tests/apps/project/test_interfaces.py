@@ -1,5 +1,9 @@
 """Unit tests for ScaffoldingInterface."""
 
+import os
+import subprocess
+import sys
+
 import pytest
 
 from pyclifer import ExitCode, OperationResult
@@ -310,6 +314,23 @@ class TestAddCommand:
         list(project.add_app("repos"))
         results = list(project.add_command("list", "repos"))
         assert any("commands/list.py" in r.item for r in results)
+
+    @pytest.mark.parametrize("app_name", ["users", "user"])
+    def test_generated_command_help(self, project, tmp_path, app_name: str) -> None:
+        """Load the generated command in a fresh process for plural and singular apps"""
+        list(project.add_app(app_name))
+        list(project.add_command("list", app_name))
+
+        result = subprocess.run(
+            [sys.executable, "-c", "from my_app.cli import app; app()", app_name, "list", "--help"],
+            cwd=tmp_path / "my-app" / "src",
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "list" in result.stdout
 
     def test_wires_command_in_commands_init(self, project, tmp_path) -> None:
         """commands/__init__.py is updated with the new command import."""
