@@ -154,12 +154,15 @@ Fait le 31/12/2026 : `uv.lock` résout 9.5.1 sous Python 3.11 et 10.6.1 à parti
 lock ; vérifié avec `tox` (3.10 en 9.5.1, 3.11 à 3.13 en 10.6.1), la CI elle-même n'a pas tourné. La ligne
 `-o json` avec `PYTHONIOENCODING` sera documentée par l'item 5, qui la modifie.
 
-## Item 4 : JSONC (D1)
+## ✅ Item 4 : JSONC (D1)
 
 - Test en échec sur 9.5.1 : un `.jsonc` avec commentaires et virgule finale, en découverte et avec
   `--config`.
 - Dépendance `json-with-comments`, `docs/configuration.md`, note de version (les `*.jsonc` des
   dossiers de configuration sont désormais lus).
+
+Fait le 31/12/2026. `tox` 3.10 passe avec `json-with-comments` 1.3.0 (lock) et avec le plancher 1.2.10, qui n'était
+pas testé.
 
 ## Item 5 : encodage (D2)
 

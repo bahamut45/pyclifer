@@ -62,7 +62,7 @@ if __name__ == "__main__":
 
 ### Automatic Configuration
 
-- **Configuration files**: TOML, YAML, JSON support
+- **Configuration files**: TOML, YAML, JSON, JSONC support
 - **Multiple locations**: System-wide (`/etc/<app>/`) and user-specific (`~/.config/<app>/`)
 - **Environment variables**: Automatic prefix-based mapping
 - **Precedence**: CLI args → env vars → config files → defaults

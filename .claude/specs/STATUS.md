@@ -8,7 +8,7 @@ Mis à jour le 31/12/2026. L'avancement vient des `✅` posés sur les titres de
 
 | Ordre | Spec | Items faits | Pourquoi à cette place |
 |---|---|---|---|
-| 1 | [18 : montée des dépendances](18-dependency-upgrade-click-extra-10.md) | 3 / 6 | Rend click-extra 10 installable, ce que la spec 19 demande pour ses tests. |
+| 1 | [18 : montée des dépendances](18-dependency-upgrade-click-extra-10.md) | 4 / 6 | Rend click-extra 10 installable, ce que la spec 19 demande pour ses tests. |
 | 2 | [19 : erreurs de fichiers de configuration](19-config-file-errors.md) | 0 / 8 | Doit donner le même résultat sur les deux lignes de click-extra, donc après la 18. Couvre aussi le JSONC que la 18 ajoute. |
 | 3 | [09 : chargement paresseux](09-lazy-command-loading.md) | 1 / 9 | Fonctionnalité nouvelle, après les défauts. Modifie comme la 19 la lecture de configuration (`CustomConfigOption`). |
 | 4 | [10 : configuration chiffrée interactive](10-interactive-encrypted-configuration.md) | 0 / 12 | Ordre convenu le 02/11/2026. Aucune dépendance technique avec la 09 n'a été relevée. |

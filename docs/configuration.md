@@ -7,7 +7,7 @@ click-extra's configuration support with multi-location search and Linux system 
 
 The configuration system supports:
 
-- **Multiple file formats**: TOML, YAML, JSON
+- **Multiple file formats**: TOML, YAML, JSON, JSONC
 - **Multiple search locations**: System-wide and user-specific directories
 - **Environment variable integration**: Automatic mapping with configurable prefixes
 - **Glob pattern support**: Wildcard matching for configuration files
@@ -35,6 +35,7 @@ Configuration files can be written in:
 - **TOML** (recommended): `config.toml`
 - **YAML**: `config.yaml` or `config.yml`
 - **JSON**: `config.json`
+- **JSONC**: `config.jsonc`, JSON with comments and trailing commas
 
 ### 4. Glob Pattern Support
 
@@ -54,8 +55,8 @@ alphabetical order is applied.
 Without `--config`, pyclifer reads every file it finds and merges them. From the lowest to the
 highest priority:
 
-1. **System-wide** (Linux only): `/etc/<cli_name>/*.{toml,yaml,json}`
-2. **User-specific**: `~/.config/<cli_name>/*.{toml,yaml,json}`
+1. **System-wide** (Linux only): `/etc/<cli_name>/*.{toml,yaml,yml,json,jsonc,ini,xml,plist,sqlite,sqlite3,conf}`
+2. **User-specific**: `~/.config/<cli_name>/*.{toml,yaml,yml,json,jsonc,ini,xml,plist,sqlite,sqlite3,conf}`
 
 Files found later override values from earlier files, so users can override system defaults.
 Within one directory, files are read in alphabetical order, so `production.toml` overrides
@@ -343,7 +344,6 @@ click-extra 10. The differences measured between the two:
 |------|---------------|----------------|
 | XML file with a single element for a `multiple` option | `Value must be an iterable.` | a list of one value |
 | list written in an INI file | `Value must be an iterable.` | read as a list |
-| `*.jsonc` file in a configuration directory | ignored, unless `json-with-comments` is installed | loaded |
 | `--config` given a directory that holds configuration files | refused | the first file is applied |
 | configuration file that is not valid UTF-8 | the command fails with `UnicodeDecodeError` | the file is ignored without a message |
 | command name colour in plain help | bright white | terminal default |

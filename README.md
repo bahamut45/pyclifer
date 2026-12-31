@@ -91,9 +91,12 @@ $ python app.py --help
 │                                                  [env var: MYAPP_CONFIG]     │
 │                                                  [default:                   │
 │                                                  /etc/myapp/*.{toml,yaml,    │
-│                                                  yml,json,ini,xml},          │
+│                                                  yml,json,jsonc,ini,xml,     │
+│                                                  plist,sqlite,sqlite3,conf}, │
 │                                                  ~/.config/myapp/*.{toml,    │
-│                                                  yaml,yml,json,ini,xml}]     │
+│                                                  yaml,yml,json,jsonc,ini,    │
+│                                                  xml,plist,sqlite,sqlite3,   │
+│                                                  conf}]                      │
 │ -o  --output-format  [json|yaml|table|rich|raw]  Specify the output format   │
 │                                                  for the command. [env var:  │
 │                                                  MYAPP_OUTPUT_FORMAT]        │
@@ -132,7 +135,7 @@ $ python app.py hello --help
 ## Features
 
 - **Decorator-driven** — four decorators (`@app_group`, `@group`, `@command`, `@option`) cover the full CLI surface
-- **Autoconfiguration** — TOML/YAML/JSON/XML config files with Linux path conventions (`/etc/<app>/`, `~/.config/<app>/`)
+- **Autoconfiguration** — TOML/YAML/JSON/JSONC/XML config files with Linux path conventions (`/etc/<app>/`, `~/.config/<app>/`)
 - **Environment variables** — automatic prefix-based binding for every option
 - **Rich logging** — colored output, custom `TRACE` level, secret masking, rotating log files
 - **Structured output** — `Response` + `OperationResult` with JSON/YAML/Table/Rich/Raw formatters via `--output-format`
