@@ -45,6 +45,10 @@ myapp --config "/etc/myapp/*.toml"
 myapp --config "~/.config/myapp/dev-*.yaml"
 ```
 
+Give `--config` a file or a pattern, not a directory: whether a directory is accepted depends on
+the installed click-extra version. When a pattern matches several files, only the first one in
+alphabetical order is applied.
+
 ## Configuration Search Order
 
 Without `--config`, pyclifer reads every file it finds and merges them. From the lowest to the

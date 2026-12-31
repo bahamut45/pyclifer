@@ -80,6 +80,15 @@ y compris un `*.conf` destiné à un autre outil.
 
 Changement de comportement : un fichier caché valide, lu aujourd'hui, ne le sera plus.
 
+### D3 : un motif `--config` qui désigne plusieurs fichiers (décidé)
+
+Aujourd'hui seul le premier, par ordre alphabétique, est appliqué : les autres sont ignorés sans message. Mesuré le
+31/12/2026 avec deux fichiers, en 9.5.1 et 10.6.1 ; même chose pour un dossier en 10.6.1. click-extra lit un `--config`
+explicite par `_read_explicit_conf`, pas par la fusion de `CustomConfigOption`.
+
+**Décidé :** les fusionner comme la découverte (listes concaténées, le dernier l'emporte). Faisabilité **non testée**.
+Comparaison avec d'autres frameworks non faite.
+
 ## Hors périmètre
 
 - Clés inconnues et valeurs du mauvais type : voir la spec 03 (validation de schéma). Exception : la
@@ -140,12 +149,20 @@ ne sont pas mesurés.
 Avec `-o json` ou `-o yaml`, stdout reste un document valide pour chacune de ces erreurs. Vérifier
 aussi que `--help` et `--version` restent utilisables avec un fichier abîmé.
 
+Même règle pour un `--config` introuvable, dossier ou invalide : mesuré le 31/12/2026, `-o json` laisse alors stdout
+vide.
+
 ## Item 6 : fichiers cachés
 
 Test en échec : un `.local.toml` valide et un `._a.toml` binaire dans le dossier de configuration ne
 sont ni appliqués ni signalés ; le même `.local.toml` passé à `--config` est lu.
 
-## Item 7 : documentation
+## Item 7 : `--config` sur plusieurs fichiers (D3)
+
+Test en échec : `a.toml` et `b.toml` désignés par un motif, les deux sont appliqués. Vérifier aussi le dossier en
+10.6.1, et retirer de `docs/configuration.md` la phrase qui décrit le premier fichier seul.
+
+## Item 8 : documentation
 
 `docs/configuration.md` : quels fichiers sont lus, ce qui arrête la commande, ce qui est ignoré.
 `docs/api/classes.md` : le champ de `GroupConfig`. Signaler les deux changements de comportement
