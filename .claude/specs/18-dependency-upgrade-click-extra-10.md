@@ -41,10 +41,11 @@ La suite verte ne suffit pas : **aucun des écarts ci-dessous ne la fait échoue
 | `-o json` avec `é`, `PYTHONIOENCODING=ascii`, aide plain | échec | réussit | D2 |
 | idem avec l'aide Rich (défaut) | échec | échec | D2 |
 | couleur du nom de commande dans l'aide plain | blanc vif | couleur du terminal | note de version |
+| `--config <dossier>` contenant des fichiers | refusé | lu, premier fichier seul | documenté |
 | `{env_info}` dans le message de `version_option` | affiche un dictionnaire | `AttributeError` | note de version |
 
 Les autres cas mesurés (`--version`, `-o yaml`, TOML, YAML, JSON, XML en liste, `--config` absent,
-invalide ou dossier) sont fonctionnellement identiques.
+invalide ou dossier vide) sont fonctionnellement identiques.
 
 `CustomConfigOption` garde sa propre fusion : les listes restent concaténées avec les deux lignes,
 alors que la cascade de click-extra 10 retient le fichier le plus local.
@@ -131,11 +132,15 @@ d'une 16.0.0 **non testé**. Python 3.10 reste en 13.13.0.
 Borne `extra-platforms<16` ajoutée (décidé le 31/12/2026), gardée par `tests/test_dependencies.py`. L'usage de la
 fonction par click-extra 10.6.1 n'est pas vérifié.
 
-## Item 2 : filet de non-régression
+## ✅ Item 2 : filet de non-régression
 
 Tests dans `tests/integration/`, écrits et verts sur 9.5.1, qui doivent passer sur les deux lignes.
 Vérifier d'abord l'existant : fusion de deux fichiers avec la même liste, XML (liste, élément vide,
 attribut), `--config` absent, invalide ou dossier.
+
+Fait le 31/12/2026 : `tests/integration/test_config_files.py`, 13 tests verts en 9.5.1 et 10.6.1. Seul écart trouvé en
+plus : `--config <dossier>` contenant des fichiers, ajouté au tableau. Le motif `dossier/*.toml` se comporte de la même
+façon sur les deux lignes. Les motifs à plusieurs fichiers relèvent de la spec 19 (D3).
 
 ## Item 3 : ouvrir la plage
 
