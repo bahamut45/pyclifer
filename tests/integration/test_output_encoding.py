@@ -13,10 +13,21 @@ import pytest
 
 APP = """
 import json, os, sys
-from pyclifer import Response, app_group
+from pyclifer import (
+    BaseContext,
+    BaseRenderer,
+    OperationResult,
+    Response,
+    app_group,
+    pass_context,
+)
 
 if os.environ.get("STREAM_ENCODING"):
     sys.stdout.reconfigure(encoding=os.environ["STREAM_ENCODING"])
+
+class Names(BaseRenderer):
+    fields = ["name"]
+    columns = ["name"]
 
 @app_group(**json.loads(os.environ["APP_OPTIONS"]))
 def cli():
@@ -32,6 +43,30 @@ def streams():
     \'\'\'Show how the streams are set.\'\'\'
     data = {"stdout": sys.stdout.encoding, "stderr_errors": sys.stderr.errors}
     return Response(success=True, message="ok", data=data)
+
+@cli.command()
+def rows():
+    '''List names.'''
+    results = [OperationResult.ok("x", data={"name": "é"})]
+    return Response(success=True, message="ok", data={"results": results}, renderer=Names())
+
+@cli.command()
+def greet():
+    \'\'\'Greet.\'\'\'
+    return Response(success=True, message="é")
+
+@cli.command()
+@pass_context
+def progress(ctx):
+    '''Report on the console of the application before answering.'''
+    ctx.obj = ctx.obj or BaseContext()
+    ctx.obj.console.print("é")
+    return Response(success=True, message="ok")
+
+# Hidden: the character must be in its own help only, not in the list of the root help.
+@cli.command(hidden=True)
+def tick():
+    '''Show ✓.'''
 
 cli(prog_name="cli")
 """
@@ -116,3 +151,57 @@ class TestPythonIoEncoding:
 
         data = json.loads(result.stdout)["data"]
         assert data == {"stdout": "iso8859-1", "stderr_errors": "backslashreplace"}
+
+
+class TestCharacterTheStreamCannotWrite:
+    """A stream left narrow ends the command with a message, never with a traceback."""
+
+    @pytest.mark.parametrize(
+        "rich, args",
+        [
+            (True, ["--help"]),
+            (True, ["rows"]),
+            (False, ["rows"]),
+            (True, ["-o", "rich", "greet"]),
+            (True, ["-o", "table", "rows"]),
+            (True, ["progress"]),
+        ],
+        ids=[
+            "rich help",
+            "table, rich help",
+            "table, plain help",
+            "rich format",
+            "table format",
+            "written by the command",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"ioencoding": "ascii"}, {"stream": "ascii", "force": False}],
+        ids=["asked by the user", "kept by the application"],
+    )
+    def test_the_message_names_the_encoding_and_the_character(self, rich, args, kwargs):
+        result = _run(args, rich, **kwargs)
+
+        assert result.returncode == 1
+        assert b"cannot write the character U+00E9" in result.stderr
+        assert b"'ascii'" in result.stderr
+        assert b"Traceback" not in result.stderr
+        assert result.stderr.count(b"cannot write the character") == 1
+
+    @help_paths
+    def test_a_help_screen_in_a_wider_encoding_too(self, rich):
+        result = _run(["tick", "--help"], rich, ioencoding="latin-1")
+
+        assert result.returncode == 1
+        assert b"cannot write the character U+2713" in result.stderr
+        assert b"Traceback" not in result.stderr
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_structured_output_carries_the_same_message(self, output_format):
+        result = _run(["-o", output_format, "show"], True, ioencoding="ascii")
+
+        assert result.returncode == 1
+        assert b"cannot write the character U+00E9" in result.stdout
+        assert b"printing the failure failed" not in result.stdout
+        assert b"Traceback" not in result.stderr

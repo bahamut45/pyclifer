@@ -1,5 +1,6 @@
 """Tests for GroupDecorator configuration branches and option factory functions."""
 
+import io
 import subprocess
 import sys
 from unittest.mock import MagicMock, patch
@@ -13,6 +14,7 @@ from click_extra import TimerOption
 from pyclifer.core.classes import CustomConfigOption, GroupConfig, PycliferOption
 from pyclifer.core.decorators import (
     GroupDecorator,
+    _unhandled_failure,
     app_group,
     config_option,
     group,
@@ -1819,3 +1821,21 @@ class TestCommandWithItsOwnVersionOption:
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == expected
+
+
+class TestUnhandledFailureOfAnEncodingError:
+    """A character stdout cannot write is explained instead of being reported as a bug."""
+
+    def test_the_response_carries_the_explanation_without_traceback(self, monkeypatch):
+        with pytest.raises(UnicodeEncodeError, match="ascii") as caught:
+            "é".encode("ascii")
+        # Set in the test body: pytest puts its capture streams back after the fixtures.
+        monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="ascii"))
+
+        with patch("pyclifer.core.decorators._log") as log:
+            log.isEnabledFor.return_value = False
+            response = _unhandled_failure("show", caught.value, {}, "in command")
+
+        assert (response.success, response.error_code) == (False, ExitCode.ERROR)
+        assert "U+00E9" in response.message
+        assert log.log.call_args.kwargs["exc_info"] is False

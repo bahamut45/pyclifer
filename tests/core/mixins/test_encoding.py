@@ -3,10 +3,17 @@
 import io
 import sys
 from collections.abc import Callable
+from unittest.mock import MagicMock
 
 import pytest
+from rich.console import Console
 
-from pyclifer.core.mixins.encoding import OutputEncodingMixin, apply_output_encoding
+from pyclifer.core.mixins.encoding import (
+    OutputEncodingMixin,
+    apply_output_encoding,
+    describe_encoding_error,
+    discard_refused_output,
+)
 
 
 def _stream(encoding: str, errors: str = "strict") -> io.TextIOWrapper:
@@ -100,3 +107,94 @@ class TestOutputEncodingMixin:
             ("ascii", "strict"),
             ("ascii", "backslashreplace"),
         ]
+
+
+def _error(text: str) -> UnicodeEncodeError:
+    """Return the error raised by writing the text in ascii."""
+    with pytest.raises(UnicodeEncodeError, match="ascii") as caught:
+        text.encode("ascii")
+    return caught.value
+
+
+class _Failing:
+    """A command whose run cannot write a character."""
+
+    def main(self, **kwargs):
+        "é".encode("ascii")
+
+
+class _FailingCommand(OutputEncodingMixin, _Failing):
+    pass
+
+
+class TestDescribeEncodingError:
+    """Tests for describe_encoding_error."""
+
+    def test_names_the_encoding_of_stdout_and_the_character(self, narrow_streams):
+        narrow_streams()
+
+        message = describe_encoding_error(_error("Hélène"))
+
+        assert message is not None
+        assert "'ascii'" in message
+        assert "U+00E9" in message
+        assert message.isascii()
+
+    def test_says_nothing_when_stdout_can_write_the_character(self, monkeypatch):
+        monkeypatch.setattr(sys, "stdout", _stream("utf-8"))
+
+        assert describe_encoding_error(_error("é")) is None
+
+    def test_says_nothing_without_a_stream(self, monkeypatch):
+        monkeypatch.setattr(sys, "stdout", None)
+
+        assert describe_encoding_error(_error("é")) is None
+
+
+class TestEncodingErrorOfARun:
+    """Tests for an encoding error that ends the run of a command."""
+
+    def test_a_caller_that_wants_exceptions_gets_the_original(self, narrow_streams):
+        narrow_streams()
+
+        with pytest.raises(UnicodeEncodeError, match="ascii"):
+            _FailingCommand().main(standalone_mode=False)
+
+    def test_an_error_stdout_is_not_responsible_for_is_left_alone(self, monkeypatch):
+        monkeypatch.setattr(sys, "stdout", _stream("utf-8"))
+
+        with pytest.raises(UnicodeEncodeError, match="ascii"):
+            _FailingCommand().main()
+
+    def test_a_standalone_run_ends_with_the_message(self, narrow_streams):
+        stderr = narrow_streams()[1]
+
+        with pytest.raises(SystemExit) as caught:
+            _FailingCommand().main()
+
+        stderr.flush()
+        assert caught.value.code == 1
+        assert b"cannot write the character U+00E9" in stderr.buffer.getvalue()
+
+
+class TestDiscardRefusedOutput:
+    """Tests for discard_refused_output."""
+
+    def test_the_refused_text_is_not_sent_again(self):
+        stream = _stream("ascii")
+        console = Console(file=stream)
+        with pytest.raises(UnicodeEncodeError, match="ascii") as caught:
+            console.print("é")
+
+        discard_refused_output(console, caught.value)
+        console.print("plain")
+
+        stream.flush()
+        assert stream.buffer.getvalue() == b"plain\n"
+
+    def test_another_failure_leaves_the_console_alone(self):
+        console = MagicMock()
+
+        discard_refused_output(console, ValueError("other"))
+
+        console.capture.assert_not_called()

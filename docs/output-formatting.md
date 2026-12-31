@@ -304,11 +304,18 @@ def cli():
     """My CLI."""
 ```
 
-A character that the encoding cannot write then makes the command fail, and with `-o json` stdout
-still holds a failure response.
+A character that the encoding cannot write then ends the command with exit code 1 and a message
+that says what to change, without a traceback:
 
-`--help` is drawn by a different library on each help path. On a stream left in ASCII, Rich help
-fails with `UnicodeEncodeError`, while Click writes plain help (`use_rich_help=False`) in UTF-8.
+```
+Error: stdout uses 'ascii' and cannot write the character U+00E9. Set PYTHONIOENCODING=utf-8 to write it.
+```
+
+The message is logged for a command, and printed as above for a help screen. With `-o json` or
+`-o yaml`, stdout holds a failure response that carries it.
+
+One case does not fail: Click writes plain help (`use_rich_help=False`) in UTF-8 on an ASCII
+stream.
 
 ---
 
