@@ -1,5 +1,7 @@
 """Tests for the returns_response decorator and command/group handle_response support."""
 
+import functools
+import json
 from unittest.mock import patch
 
 import click
@@ -929,3 +931,144 @@ class TestPrintingThatFailsTwice:
 
         assert result.exit_code == 2
         assert "failure refused" in result.stderr
+
+
+# ---------------------------------------------------------------------------
+# One command, one print
+# ---------------------------------------------------------------------------
+
+
+def _add_suffix(f):
+    """Change the Response of a command, as a user decorator would."""
+
+    @functools.wraps(f)
+    def wrapper(*args, **kwargs):
+        response = f(*args, **kwargs)
+        response.message += " changed"
+        return response
+
+    return wrapper
+
+
+def _hello():
+    return Response(success=True, message="hello")
+
+
+def _printed_messages(output):
+    """Return the message of each JSON document written on stdout."""
+    decoder, remaining, messages = json.JSONDecoder(), output.strip(), []
+    while remaining:
+        document, end = decoder.raw_decode(remaining)
+        messages.append(document["message"])
+        remaining = remaining[end:].strip()
+    return messages
+
+
+class TestResponsePrintedOnce:
+    """A command wrapped more than once by response handling prints once."""
+
+    def _run(self, app, *args):
+        result = invoke(app, ["-o", "json", *args])
+        assert result.exit_code == 0, result.output
+        return _printed_messages(result.output)
+
+    def test_explicit_decorator_under_a_group_that_handles_responses(self):
+        """The Level 3 example of the documentation prints one document."""
+        app = _make_app(handle_response_at_group=True)
+
+        @app.command()
+        @returns_response
+        @click.pass_context
+        def hello(ctx):
+            """Greet."""
+            return _hello()
+
+        assert self._run(app, "hello") == ["hello"]
+
+    def test_explicit_decorator_below_pass_context(self):
+        """The position of the decorator among Click decorators does not matter."""
+        app = _make_app(handle_response_at_group=True)
+
+        @app.command()
+        @click.pass_context
+        @returns_response
+        def hello(ctx):
+            """Greet."""
+            return _hello()
+
+        assert self._run(app, "hello") == ["hello"]
+
+    def test_standalone_command_added_to_a_group(self):
+        """The Level 2 example of the documentation prints one document."""
+        app = _make_app(handle_response_at_group=True)
+
+        @command(handle_response=True)
+        def hello():
+            """Greet."""
+            return _hello()
+
+        app.add_command(hello)
+
+        assert self._run(app, "hello") == ["hello"]
+
+    def test_explicit_decorator_in_a_group_attached_afterwards(self):
+        """A command of a sub-group attached to the application prints once."""
+        app = _make_app(handle_response_at_group=True)
+
+        @group()
+        def sub():
+            """Sub."""
+
+        @sub.command()
+        @returns_response
+        def hello():
+            """Greet."""
+            return _hello()
+
+        app.add_command(sub)
+
+        assert self._run(app, "sub", "hello") == ["hello"]
+
+    def test_response_changed_by_a_decorator_above_is_printed_changed(self):
+        """Printing happens after every decorator of the command."""
+        app = _make_app(handle_response_at_group=True)
+
+        @app.command()
+        @_add_suffix
+        @returns_response
+        def hello():
+            """Greet."""
+            return _hello()
+
+        assert self._run(app, "hello") == ["hello changed"]
+
+    def test_decorator_applied_twice_by_hand(self):
+        """Stacking the public decorator on itself prints once."""
+        app = _make_app()
+
+        @app.command()
+        @returns_response
+        @returns_response
+        def hello():
+            """Greet."""
+            return _hello()
+
+        assert self._run(app, "hello") == ["hello"]
+
+    def test_command_calling_another_command_keeps_both_prints(self):
+        """Only the wrappers of one command are merged, not two commands."""
+        app = _make_app(handle_response_at_group=True)
+
+        @app.command()
+        def first():
+            """First."""
+            return Response(success=True, message="first")
+
+        @app.command()
+        @click.pass_context
+        def second(ctx):
+            """Second."""
+            ctx.invoke(first)
+            return Response(success=True, message="second")
+
+        assert self._run(app, "second") == ["first", "second"]
