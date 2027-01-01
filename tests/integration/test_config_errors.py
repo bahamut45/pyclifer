@@ -303,6 +303,49 @@ class TestSameFileAsClickExtra:
         assert json.loads(stdout)["data"]["name"] == expected.strip()
 
 
+# What macOS leaves beside a file copied to a foreign volume.
+APPLE_DOUBLE = b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X \xff\xfe"
+
+
+@policies
+class TestHiddenFile:
+    """click-extra reads no hidden file, so pyclifer has nothing to say about one."""
+
+    def test_the_discovery_leaves_it_out_without_a_word(self, home, config_dir, policy):
+        (config_dir / "._a.toml").write_bytes(APPLE_DOUBLE)
+        _forbidden(config_dir / ".local.toml")
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"], policy)
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert stderr == ""
+
+    def test_a_folder_holding_hidden_files_only_is_left_alone(self, home, config_dir, policy):
+        (config_dir / "a.toml").unlink()
+        (config_dir / "._a.toml").write_bytes(APPLE_DOUBLE)
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"], policy)
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "none"
+        assert stderr == ""
+
+    @pytest.mark.parametrize(
+        "value", ["*.toml", pytest.param("", marks=folders)], ids=["pattern", "folder"]
+    )
+    def test_a_pattern_or_a_folder_says_nothing_about_it(self, home, config_dir, policy, value):
+        (config_dir / "._a.toml").write_bytes(APPLE_DOUBLE)
+
+        args = ["-o", "json", "--config", str(config_dir / value), "show"]
+        code, stdout, stderr = _run(home, args, policy)
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert "WARNING" not in stderr
+        assert "._a.toml" not in stderr
+
+
 class TestSettingValue:
     """config_errors accepts two values only."""
 
