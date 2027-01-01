@@ -46,6 +46,9 @@ Key parameters:
   `"warn"` leaves out a file found on its own, with a warning. A file named with `--config` always stops
   the command, and a pattern or a folder given to it takes the first usable file. It configures the option `add_config_option` adds. See
   [Files That Cannot Be Used](../configuration.md#files-that-cannot-be-used).
+- `config_strict` — `False` by default: a section or a value of the wrong shape concerns only the
+  commands that read it. `True` makes the whole file unusable, handled as `config_errors` says. See
+  [Wrong Shape](../configuration.md#wrong-shape).
 - `force_utf8_output` — `True` by default. An application then switches stdout and stderr to UTF-8 when
   they use another encoding. `PYTHONIOENCODING`, when the user set it, always wins. Only `@app_group`
   applies it. See [Output Encoding](../output-formatting.md#output-encoding).

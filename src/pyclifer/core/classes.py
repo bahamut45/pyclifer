@@ -34,6 +34,9 @@ _log = logging.getLogger(__name__)
 CONFIG_ERROR_POLICIES = ("error", "warn")
 _CONFIG_EXPLICIT = "pyclifer.config_explicit"
 _CONFIG_REPORTED = "pyclifer.config_reported"
+_CONFIG_PROBLEMS = "pyclifer.config_problems"
+_BLANK_VALUES = (None, "")
+_BLANK_SECTIONS = (None, "", [])
 _EXPLICIT_SOURCES = (
     click_extra.ParameterSource.COMMANDLINE,
     click_extra.ParameterSource.ENVIRONMENT,
@@ -48,6 +51,26 @@ class _Failure(NamedTuple):
 
     cause: str
     exit_code: int
+
+
+class _Problem(NamedTuple):
+    """A section or a value of a configuration file that has the wrong shape.
+
+    A blank section has nothing to report, so it expects nothing: it is only left out.
+    """
+
+    path: tuple[str, ...]
+    expected: str | None
+
+    @property
+    def is_section(self) -> bool:
+        """Whether a section is wrong, not the value of an option."""
+        return self.expected in (None, "a table")
+
+    @property
+    def cause(self) -> str:
+        """The key and the shape it should have."""
+        return f"{'.'.join(self.path)} expects {self.expected}"
 
 
 class _FoundFile(str):
@@ -168,7 +191,12 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
     """
 
     def __init__(
-        self, *args: Any, is_global: bool = False, config_errors: str = "error", **kwargs: Any
+        self,
+        *args: Any,
+        is_global: bool = False,
+        config_errors: str = "error",
+        config_strict: bool = False,
+        **kwargs: Any,
     ) -> None:
         """Initialize the custom config option.
 
@@ -179,6 +207,9 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
                 "warn" leaves the file out with a warning. A file named directly to the option
                 always stops the command. A pattern or a folder given to it takes the first
                 usable file.
+            config_strict: What a section or a value of the wrong shape concerns. False stops the
+                commands that read it. True makes the whole file unusable, handled as
+                config_errors says.
             **kwargs: Keyword arguments.
 
         Raises:
@@ -188,6 +219,7 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             raise ValueError(f"config_errors must be 'error' or 'warn', got {config_errors!r}")
         self.is_global = is_global
         self.config_errors = config_errors
+        self.config_strict = config_strict
         super().__init__(*args, **kwargs)
 
     def load_conf(
@@ -207,6 +239,7 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             # click-extra swallows this on a bare call: keep it for the group to report.
             ctx.meta[PENDING_ERROR_META] = error
             raise
+        self._guard_wrong_shapes(ctx)
         if ctx.resilient_parsing or not isinstance(ctx.command, EventsMixin):
             return
         # A bare call can visit this option twice (click-extra preloads it to read
@@ -407,9 +440,12 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         if blank or not formats or get_current_context(silent=True) is None:
             return None
         # A file holding no setting parses to an empty table, which is not a failure.
-        tables = self.parse_conf(content, formats=formats, location=path)
-        if next(iter(tables), None) is not None:
-            return None
+        # The parent reading keeps the wrong shapes, which this class leaves out of its own.
+        table = next(iter(super().parse_conf(content, formats=formats, location=path)), None)
+        if table is not None:
+            found = self._shape_problems(table)[1] if self.config_strict else []
+            problems = [problem for problem in found if problem.expected]
+            return _Failure(problems[0].cause, ExitCode.INVALID_INPUT) if problems else None
         names = [f.name for f in formats if f is not ConfigFormat.PYPROJECT_TOML]
         cause = f"not a valid {' or '.join(names)} configuration"
         return _Failure(cause, ExitCode.INVALID_INPUT)
@@ -422,17 +458,271 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         error.exit_code = failure.exit_code
         return error
 
-    def _warn_unusable(self, skipped: list[tuple[Path, _Failure]]) -> None:
+    def _warn_unusable(self, skipped: list[tuple[Any, _Failure]]) -> None:
         """Warn about the files left out, then forget them."""
         ctx = get_current_context(silent=True)
         meta = ctx.meta if ctx is not None else {}
         # The same file can be searched twice in one run: warn about it once.
         reported = meta.setdefault(_CONFIG_REPORTED, set())
         for path, failure in skipped:
-            if path not in reported:
-                reported.add(path)
+            if (path, failure.cause) not in reported:
+                reported.add((path, failure.cause))
                 _log.warning(self._unusable(path, failure).message)
         skipped.clear()
+
+    def parse_conf(
+        self, content: str, formats: Any, location: Any = None
+    ) -> Iterator[dict[str, Any] | None]:
+        """Parse a configuration, leaving out the sections and values of the wrong shape.
+
+        What is left out is remembered, for the commands that read it to report.
+
+        Args:
+            content: The raw configuration.
+            formats: The formats to try.
+            location: Where the content comes from.
+
+        Yields:
+            The tables the parent class reads, without what has the wrong shape.
+        """
+        for table in super().parse_conf(content, formats=formats, location=location):
+            nested, problems = self._shape_problems(table) if table else (table, [])
+            # Keys written with dots stay as written unless something has to be left out.
+            table = nested if problems else table
+            for problem in problems:
+                if problem.expected:
+                    meta = get_current_context().meta
+                    meta.setdefault(_CONFIG_PROBLEMS, {})[problem.path] = (location, problem)
+                table = self._without(table, problem)
+            yield table
+
+    def load_ini_config(self, content: str) -> dict[str, Any]:
+        """Parse an INI configuration, keeping as text a value that is not a list.
+
+        click-extra 10 reads an option taking several values as a JSON list, and rejects the
+        whole file without naming the key when it is not one. The value is kept as text: click
+        splits it for an option with nargs, and the shape check reports what does not fit.
+
+        Args:
+            content: The raw INI configuration.
+
+        Returns:
+            The configuration as nested tables.
+
+        Raises:
+            ValueError: When the file is rejected for another reason.
+        """
+        try:
+            return super().load_ini_config(content)
+        except ValueError:
+            # Deferred imports: only a rejected file needs them.
+            from configparser import ConfigParser, ExtendedInterpolation
+            from io import StringIO
+
+            parser = ConfigParser(interpolation=ExtendedInterpolation())
+            parser.read_string(content)
+            single = {}
+            for section in parser.sections():
+                for key, value in parser.items(section, raw=True):
+                    path = (*section.split("."), key)
+                    if self._takes_several(path) and not value.lstrip().startswith("["):
+                        single[path] = value
+                        parser.remove_option(section, key)
+            if not single:
+                raise
+            rest = StringIO()
+            parser.write(rest)
+            conf = super().load_ini_config(rest.getvalue())
+            for path, value in single.items():
+                table = conf
+                for key in path[:-1]:
+                    table = table.setdefault(key, {})
+                table[path[-1]] = value
+            return conf
+
+    @staticmethod
+    def _subcommand(ctx: click_extra.Context, command: Any, name: str) -> Any:
+        """Return a subcommand of a command, or None when it has none of that name."""
+        names = getattr(command, "list_commands", None)
+        return command.get_command(ctx, name) if names and name in names(ctx) else None
+
+    def _takes_several(self, path: tuple[str, ...]) -> bool:
+        """Tell whether a key of the configuration names an option taking several values."""
+        ctx = get_current_context()
+        command = ctx.find_root().command
+        for name in path[1:-1]:
+            command = self._subcommand(ctx, command, name)
+        params = getattr(command, "params", []) if path[0] == ctx.find_root().command.name else []
+        return any(
+            param.name == path[-1] and (param.multiple or param.nargs != 1) for param in params
+        )
+
+    def _shape_problems(self, conf: dict[str, Any]) -> tuple[dict[str, Any], list[_Problem]]:
+        """Check the section of the application.
+
+        Returns the configuration with its dotted section keys nested, and what has the
+        wrong shape in it.
+        """
+        ctx = get_current_context(silent=True)
+        if ctx is None:
+            return conf, []
+        root = ctx.find_root().command
+        nested: dict[str, Any] = {}
+        for key, value in conf.items():
+            head, dot, rest = str(key).partition(".")
+            if dot and head == root.name:
+                key, value = head, {rest: value}
+            self._merge(nested, key, value)
+        if root.name not in nested:
+            return conf, []
+        nested[root.name] = self._nest_dotted_keys(ctx, root, nested[root.name])
+        return nested, list(self._check_section(ctx, root, nested[root.name], (root.name,)))
+
+    def _nest_dotted_keys(self, ctx: click_extra.Context, command: Any, section: Any) -> Any:
+        """Write the dotted keys naming a subcommand as the tables click-extra reads them as."""
+        if not isinstance(section, dict):
+            return section
+        nested: dict[str, Any] = {}
+        for key, value in section.items():
+            head, dot, rest = str(key).partition(".")
+            if dot and self._subcommand(ctx, command, head) is not None:
+                key, value = head, {rest: value}
+            self._merge(nested, key, value)
+        for name, value in nested.items():
+            child = self._subcommand(ctx, command, name)
+            if child is not None:
+                nested[name] = self._nest_dotted_keys(ctx, child, value)
+        return nested
+
+    def _merge(self, table: dict[str, Any], key: Any, value: Any) -> None:
+        """Add a key to a table, joining two sections and keeping a wrong one to report."""
+        current = table.get(key)
+        if isinstance(current, dict) and isinstance(value, dict):
+            joined = dict(current)
+            for name, item in value.items():
+                self._merge(joined, name, item)
+            table[key] = joined
+        elif current in _BLANK_SECTIONS or not isinstance(value, dict):
+            table[key] = value
+
+    def _check_section(
+        self, ctx: click_extra.Context, command: Any, section: Any, path: tuple[str, ...]
+    ) -> Iterator[_Problem]:
+        """Check the section of one command, then those of its subcommands."""
+        if section in _BLANK_SECTIONS:
+            yield _Problem(path, None)
+            return
+        if not isinstance(section, dict):
+            yield _Problem(path, "a table")
+            return
+        params = {param.name: param for param in command.params}
+        for key, value in section.items():
+            child = self._subcommand(ctx, command, key)
+            if child is not None and (isinstance(value, dict) or key not in params):
+                yield from self._check_section(ctx, child, value, (*path, key))
+            elif key in params and (expected := self._expected_shape(params[key], value)):
+                yield _Problem((*path, key), expected)
+
+    @staticmethod
+    def _expected_shape(param: Any, value: Any) -> str | None:
+        """Return the shape an option expects when a value does not have it."""
+        if param.param_type_name != "option":
+            return None
+        if param.nargs == 1:
+            if not param.multiple or value in _BLANK_VALUES or isinstance(value, list | tuple):
+                return None
+            return "a list"
+
+        def fits(item: Any) -> bool:
+            """Tell whether an item holds the number of values the option takes."""
+            return isinstance(item, list | tuple) and len(item) == param.nargs
+
+        if param.multiple:
+            if value in _BLANK_VALUES or (
+                isinstance(value, list | tuple) and all(map(fits, value))
+            ):
+                return None
+            return f"a list of lists of {param.nargs} values"
+        # click splits a text into the values of an option that takes several.
+        if isinstance(value, str):
+            value = param.type.split_envvar_value(value)
+        return None if value is None or fits(value) else f"a list of {param.nargs} values"
+
+    @staticmethod
+    def _without(table: dict[str, Any], problem: _Problem) -> dict[str, Any]:
+        """Return a copy of a configuration without what has the wrong shape."""
+        result = dict(table)
+        node = result
+        for key in problem.path[:-1]:
+            node[key] = dict(node[key])
+            node = node[key]
+        if problem.is_section:
+            # An empty section, so the file does not look like it holds no setting.
+            node[problem.path[-1]] = {}
+        else:
+            del node[problem.path[-1]]
+        return result
+
+    def _guard_wrong_shapes(self, ctx: click_extra.Context) -> None:
+        """Make the commands that read a setting of the wrong shape report it.
+
+        click reads a default when it parses the command using it, and calls it when it is a
+        function: other commands run, and so does the help.
+        """
+        for location, problem in ctx.meta.pop(_CONFIG_PROBLEMS, {}).values():
+            command = ctx.find_root().command
+            names = problem.path[1:]
+            if not problem.is_section:
+                for name in names[:-1]:
+                    command = self._subcommand(ctx, command, name)
+                node: Any = next(p for p in command.params if p.name == names[-1])
+            else:
+                for name in names:
+                    command = self._subcommand(ctx, command, name)
+                node = self._params_tree(ctx, command)
+            for name in reversed(names):
+                node = {name: node}
+            failure = _Failure(problem.cause, ExitCode.INVALID_INPUT)
+            ctx.default_map = self._guard(ctx.default_map, node, location, failure)
+
+    def _params_tree(self, ctx: click_extra.Context, command: Any) -> dict[str, Any]:
+        """Return the parameters a configuration can set for a command and its subcommands."""
+        tree: dict[str, Any] = {p.name: p for p in command.params if p.expose_value}
+        names = getattr(command, "list_commands", None)
+        for name in names(ctx) if names else []:
+            tree[name] = self._params_tree(ctx, command.get_command(ctx, name))
+        return tree
+
+    def _guard(
+        self, defaults: Any, tree: dict[str, Any], location: Any, failure: _Failure
+    ) -> dict[str, Any]:
+        """Return the defaults with a refusal in place of each parameter of the tree."""
+        guarded = dict(defaults or {})
+        for name, node in tree.items():
+            if isinstance(node, dict):
+                guarded[name] = self._guard(guarded.get(name), node, location, failure)
+            else:
+                guarded[name] = self._refusal(node, guarded, location, failure)
+        return guarded
+
+    def _refusal(
+        self, param: Any, defaults: dict[str, Any], location: Any, failure: _Failure
+    ) -> Callable[[], Any]:
+        """Build the default that reports a setting of the wrong shape when it is read."""
+        configured = param.name in defaults
+        value = defaults.get(param.name)
+
+        def read() -> Any:
+            """Stop the command, or warn and return what applies without the setting."""
+            if self.config_errors == "error":
+                raise self._unusable(location, failure)
+            self._warn_unusable([(location, failure)])
+            applied = value if configured else param.default
+            if callable(applied):
+                applied = applied()
+            return None if applied is click_extra.UNSET else applied
+
+        return read
 
     def read_and_parse_conf(
         self, pattern: str
@@ -574,6 +864,9 @@ class GroupConfig:
     add_config_option: bool = False
     # What a configuration file that cannot be used does: "error" or "warn".
     config_errors: str = "error"
+    # Whether a section or a value of the wrong shape concerns the whole file, not only the
+    # commands that read it.
+    config_strict: bool = False
     add_verbosity_option: bool = False
     add_log_file_option: bool = False
     add_version_option: bool = False
