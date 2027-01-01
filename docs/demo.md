@@ -194,12 +194,12 @@ apps/demo/
 │   └── storage.py          # JSON file backend at ~/.config/pyclifer/demo.json
 ├── apps/
 │   ├── tasks/
-│   │   ├── models.py       # Task dataclass (Pydantic BaseModel)
+│   │   ├── models.py       # Task model (pyclifer BaseModel)
 │   │   ├── renderers.py    # TaskListRenderer, TaskDetailRenderer, TaskSyncRenderer…
 │   │   ├── interfaces.py   # TaskInterface — business logic, yields/returns OperationResult
 │   │   └── commands/       # one file per command (add, list, show, complete, delete, sync)
 │   └── users/
-│       ├── models.py       # User dataclass
+│       ├── models.py       # User model (pyclifer BaseModel)
 │       ├── interfaces.py   # UserInterface + renderers
 │       └── commands/       # list, whoami
 ├── interfaces.py           # top-level DemoInterface (unused in tour, available to extend)

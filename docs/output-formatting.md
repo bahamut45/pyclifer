@@ -431,7 +431,7 @@ class ArticleRenderer(BaseRenderer):
     failure_message = "Failed to retrieve articles."
 ```
 
-If your model is a dataclass or Pydantic model, set `model_class` instead of listing `fields`
+If your model is a `pyclifer.BaseModel`, set `model_class` instead of listing `fields`
 manually — the framework derives the field list from the model's field names:
 
 ```python
@@ -451,7 +451,9 @@ class ArticleRenderer(BaseRenderer):
     rich_title = "Articles"
 ```
 
-`model_class` is a shorthand — explicit `fields` always takes precedence if both are set.
+`model_class` is a shorthand — explicit `fields` always takes precedence if both are set. It takes
+a subclass of `pyclifer.BaseModel`; another class raises a `ValueError` when its field names are
+needed. A row may carry its `data` as a dict, a model or a standard `@dataclass`.
 
 #### Date formatting in tables
 

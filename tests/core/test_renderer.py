@@ -1,7 +1,9 @@
 """Unit tests for BaseRenderer."""
 
+from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
 
+import pydantic
 import pytest
 from rich.console import Console
 from rich.panel import Panel
@@ -558,6 +560,69 @@ class TestTableWithoutDeclaredColumns:
         with console.capture() as output:
             console.print(BaseRenderer().table(_response([_ok(item)])))
         assert "…" not in output.get()
+
+
+@dataclass
+class _ArticleDataclass:
+    id: int
+    title: str
+
+
+@dataclass
+class _DataclassWithToDict:
+    id: int
+    title: str
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "title": "from to_dict"}
+
+
+class _PydanticArticle(pydantic.BaseModel):
+    id: int
+
+
+class TestDataclassPayload:
+    def test_table_shows_the_fields_of_a_dataclass_payload(self) -> None:
+        class _Columns(BaseRenderer):
+            columns = ["id", "title"]
+
+        result = OperationResult.ok("post", data=_ArticleDataclass(id=42, title="Hello"))
+        screen = _screen(_response([result], _Columns()))
+        assert "42" in screen
+        assert "Hello" in screen
+        assert "N/A" not in screen
+
+    def test_serialize_keeps_the_fields_of_a_dataclass_payload(self) -> None:
+        class _Fields(BaseRenderer):
+            fields = ["id", "title"]
+
+        result = OperationResult.ok("post", data=_ArticleDataclass(id=42, title="Hello"))
+        row = _Fields().serialize(_response([result]))["data"]["results"][0]
+        assert (row["id"], row["title"]) == (42, "Hello")
+
+    def test_to_dict_of_a_dataclass_payload_wins(self) -> None:
+        class _Columns(BaseRenderer):
+            columns = ["title"]
+
+        result = OperationResult.ok("post", data=_DataclassWithToDict(id=42, title="Hello"))
+        assert "from to_dict" in _screen(_response([result], _Columns()))
+
+
+class TestModelClassWithoutFieldNames:
+    @pytest.mark.parametrize("model", [_ArticleDataclass, _PydanticArticle])
+    def test_names_the_expected_base_class(self, model: type) -> None:
+        class _Wrong(BaseRenderer):
+            model_class = model
+
+        with pytest.raises(ValueError, match=r"_Wrong\.model_class.*pyclifer\.BaseModel"):
+            _Wrong().get_fields()
+
+    def test_is_not_read_when_fields_are_declared(self) -> None:
+        class _Declared(BaseRenderer):
+            model_class = _ArticleDataclass
+            fields = ["id"]
+
+        assert _Declared().get_fields() == ["id"]
 
 
 class TestTableWithoutRows:
