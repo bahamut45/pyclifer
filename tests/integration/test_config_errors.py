@@ -9,10 +9,13 @@ import os
 import plistlib
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+import yaml
 
 from pyclifer import ExitCode
 
@@ -724,3 +727,210 @@ class TestBlankSection:
         code, _, stderr = _run_shape(home, DEEP)
 
         assert (code, stderr) == (0, "")
+
+
+class _NotFound(BaseHTTPRequestHandler):
+    """Answer every request with 404, or with a document no format can read."""
+
+    def do_GET(self):  # noqa: N802 - the name http.server calls
+        """Serve the request."""
+        self.send_response(404 if "missing" in self.path else 200)
+        self.end_headers()
+        if "missing" not in self.path:
+            self.wfile.write(b"[x\n")
+
+    def log_message(self, *args):
+        """Keep the test output clean."""
+
+
+@pytest.fixture(scope="module")
+def web():
+    """Serve configuration locations on this machine and return their root URL."""
+    server = HTTPServer(("127.0.0.1", 0), _NotFound)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+# What --config names, in the configuration folder, and what is written there first.
+NOTHING_THERE = {
+    "missing file": ("no.toml", None),
+    "missing folder": ("no/c.toml", None),
+    "pattern matching nothing": ("no*.toml", None),
+    "empty folder": ("d/*.toml", None),
+}
+NOT_READABLE_AS_CONFIGURATION = {
+    "no format": ("c.txt", GOOD, "c.txt: no format matches its name."),
+    "hidden file": (".c.toml", GOOD, ".c.toml: no format matches its name."),
+    "comments only": ("c.toml", b"# x\n", "c.toml parses as TOML but holds no configuration."),
+}
+
+
+def _answer(stdout: str, output_format: str) -> dict:
+    """Parse the structured answer."""
+    return json.loads(stdout) if output_format == "json" else yaml.safe_load(stdout)
+
+
+structured = pytest.mark.parametrize("output_format", ["json", "yaml"])
+
+
+class TestNamedSourceWithNothingToRead:
+    """A --config value that leads to no configuration stops with an answer."""
+
+    @structured
+    @pytest.mark.parametrize("case", NOTHING_THERE)
+    def test_nothing_there(self, home, config_dir, case, output_format):
+        value = str(config_dir / NOTHING_THERE[case][0])
+
+        code, stdout, stderr = _run(home, ["-o", output_format, "--config", value, "show"])
+
+        assert code == ExitCode.NOT_FOUND
+        answer = _answer(stdout, output_format)
+        assert answer["success"] is False
+        assert answer["error_code"] == ExitCode.NOT_FOUND
+        assert answer["message"] == f"No configuration file found at {value}."
+        assert _says(stderr, answer["message"])
+
+    @structured
+    @pytest.mark.parametrize("case", NOT_READABLE_AS_CONFIGURATION)
+    def test_something_else_there(self, home, config_dir, case, output_format):
+        name, content, message = NOT_READABLE_AS_CONFIGURATION[case]
+        (config_dir / name).write_bytes(content)
+
+        code, stdout, stderr = _run(
+            home, ["-o", output_format, "--config", str(config_dir / name), "show"]
+        )
+
+        assert code == ExitCode.INVALID_INPUT
+        assert _answer(stdout, output_format)["error_code"] == ExitCode.INVALID_INPUT
+        assert _says(_answer(stdout, output_format)["message"], message)
+        assert "Traceback" not in stderr
+
+    @pytest.mark.parametrize(
+        ("url", "exit_code", "message"),
+        [
+            ("{web}/missing.toml", ExitCode.NOT_FOUND, "No configuration file found at {url}."),
+            ("{web}/c.toml", ExitCode.INVALID_INPUT, "No configuration can be read from {url}."),
+            (
+                "http://127.0.0.1:1/c.toml",
+                ExitCode.ERROR,
+                "Cannot read the configuration file {url}: Connection refused.",
+            ),
+        ],
+        ids=["not found", "not a configuration", "unreachable"],
+    )
+    def test_a_url(self, home, web, url, exit_code, message):
+        url = url.format(web=web)
+
+        code, stdout, stderr = _run(home, ["-o", "json", "--config", url, "show"])
+
+        assert code == exit_code
+        assert json.loads(stdout)["message"] == message.format(url=url)
+        assert "Traceback" not in stderr
+
+    def test_without_a_command(self, home, config_dir):
+        value = str(config_dir / "no.toml")
+
+        code, stdout, _ = _run(home, ["-o", "json", "--config", value])
+
+        assert code == ExitCode.NOT_FOUND
+        assert json.loads(stdout)["message"] == f"No configuration file found at {value}."
+
+    def test_a_bare_call_shows_the_help_and_the_message(self, home, config_dir):
+        value = str(config_dir / "no.toml")
+
+        code, stdout, stderr = _run(home, [], extra_env={"CLI_CONFIG": value})
+
+        assert code == 2
+        assert "Usage:" in stdout
+        assert _says(stderr, f"No configuration file found at {value}.")
+
+    def test_an_empty_file_still_runs_the_command(self, home, config_dir):
+        (config_dir / "c.toml").write_bytes(b"")
+
+        code, stdout, _ = _run(home, ["-o", "json", "--config", str(config_dir / "c.toml"), "show"])
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "none"
+
+
+class TestFormatAskedAfterTheFile:
+    """The error keeps the asked format, wherever --output-format is written."""
+
+    @pytest.mark.parametrize(
+        ("before", "after"),
+        [
+            (["-o", "json"], []),
+            ([], ["-o", "json"]),
+            ([], ["--output-format", "json"]),
+            ([], ["--output-format=json"]),
+            ([], ["-ojson"]),
+        ],
+        ids=["-o first", "-o last", "long", "long with =", "joined"],
+    )
+    @pytest.mark.parametrize("name", ["no.toml", "broken.toml"])
+    def test_wherever_the_option_is(self, home, config_dir, before, after, name):
+        (config_dir / "broken.toml").write_bytes(b"[x\n")
+        args = [*before, "--config", str(config_dir / name), *after, "show"]
+
+        _, stdout, _ = _run(home, args)
+
+        assert json.loads(stdout)["success"] is False
+
+    def test_after_the_command(self, home, config_dir):
+        args = ["--config", str(config_dir / "no.toml"), "show", "-o", "json"]
+
+        _, stdout, _ = _run(home, args)
+
+        assert json.loads(stdout)["success"] is False
+
+    def test_from_the_environment(self, home, config_dir):
+        args = ["--config", str(config_dir / "no.toml"), "show"]
+
+        _, stdout, _ = _run(home, args, extra_env={"CLI_OUTPUT_FORMAT": "json"})
+
+        assert json.loads(stdout)["success"] is False
+
+    def test_without_it_nothing_is_added_on_stdout(self, home, config_dir):
+        code, stdout, stderr = _run(home, ["--config", str(config_dir / "no.toml"), "show"])
+
+        assert (code, stdout) == (ExitCode.NOT_FOUND, "")
+        assert _says(stderr, "No configuration file found at")
+
+
+# An application answering --version, which a configuration file must not prevent.
+VERSION_APP = APP.replace("@app_group(**", "@app_group(add_version_option=True, **")
+
+
+class TestHelpAndVersionBeforeABrokenFile:
+    """--help and --version answer even when the file named before them cannot be used."""
+
+    @pytest.mark.parametrize("asked", ["--help", "-h", "--version"])
+    @pytest.mark.parametrize("name", ["no.toml", "broken.toml"])
+    def test_it_answers_and_warns(self, home, config_dir, asked, name):
+        (config_dir / "broken.toml").write_bytes(b"[x\n")
+        target = str(config_dir / name)
+
+        code, stdout, stderr = _run(home, ["--config", target, asked], app=VERSION_APP)
+
+        assert code == 0
+        assert ("version" if asked == "--version" else "Usage:") in stdout
+        assert _says(stderr, target)
+
+    def test_the_command_still_stops_without_them(self, home, config_dir):
+        target = str(config_dir / "no.toml")
+
+        code, stdout, _ = _run(home, ["--config", target, "show"], app=VERSION_APP)
+
+        assert (code, stdout) == (ExitCode.NOT_FOUND, "")
+
+    def test_a_good_file_still_gives_its_values_to_the_help(self, home, config_dir):
+        (config_dir / "c.toml").write_text('[cli]\nverbosity = "ERROR"\n')
+        app = APP.replace("@app_group(**", '@app_group(context_settings={"show_default": True}, **')
+
+        code, stdout, stderr = _run(
+            home, ["--config", str(config_dir / "c.toml"), "--help"], app=app
+        )
+
+        assert code == 0
+        assert "default: ERROR" in stdout

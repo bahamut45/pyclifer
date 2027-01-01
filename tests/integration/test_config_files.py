@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from pyclifer import Response, app_group, option
+from pyclifer import ExitCode, Response, app_group, option
 from pyclifer.testing import invoke
 
 
@@ -154,8 +154,8 @@ class TestExplicitFile:
     @pytest.mark.parametrize(
         "files, target, code, message",
         [
-            ({}, "nope.toml", 2, "No configuration file found"),
-            ({}, "", 2, "No configuration file found"),
+            ({}, "nope.toml", ExitCode.NOT_FOUND, "No configuration file found"),
+            ({}, "", ExitCode.NOT_FOUND, "No configuration file found"),
             ({"bad.toml": "[cli.show\n"}, "bad.toml", 5, "valid TOML"),
         ],
         ids=["missing file", "empty directory", "invalid file"],

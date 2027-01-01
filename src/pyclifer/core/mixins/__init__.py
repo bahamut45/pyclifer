@@ -1,6 +1,6 @@
 """Mixins module providing reusable functionalities for CLI contexts."""
 
-from .cli import GlobalOptionsMixin, StoreInMetaMixin
+from .cli import HELP_ASKED_META, GlobalOptionsMixin, HelpRequestMixin, StoreInMetaMixin
 from .encoding import (
     OutputEncodingMixin,
     apply_output_encoding,
@@ -13,9 +13,11 @@ from .response import HandleResponseMixin
 from .rich import RichHelpersMixin
 
 __all__ = [
+    "HELP_ASKED_META",
     "EventsMixin",
     "GlobalOptionsMixin",
     "HandleResponseMixin",
+    "HelpRequestMixin",
     "OutputEncodingMixin",
     "OutputFormatMixin",
     "RichHelpersMixin",
