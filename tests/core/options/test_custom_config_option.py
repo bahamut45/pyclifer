@@ -1070,14 +1070,14 @@ class TestCustomConfigOptionNamedLocation:
 
         assert result.exit_code == ExitCode.NOT_FOUND
 
-    def test_arguments_click_cannot_split_keep_the_default_format(self, folder):
+    def test_unknown_option_is_reported_before_the_file(self, folder):
         args = ["--config", str(folder / "no.toml"), "--bogus", "-o", "json", "show"]
 
         result = invoke(self._make_app(), args)
 
         # Click stops on the unknown option, before the configuration is read.
         assert result.exit_code == ExitCode.USAGE_ERROR
-        assert result.output == ""
+        assert "No such option '--bogus'" in result.json["message"]
 
     @pytest.mark.parametrize("asked", ["--help", "--version"])
     def test_help_and_version_are_answered(self, folder, caplog, asked):

@@ -114,7 +114,9 @@ class HandleResponseMixin:
     def _read_output_format(self, ctx: click_extra.Context, args: list[str]) -> None:
         """Record the output format asked for when an error came before Click processed it.
 
-        The arguments are read by Click's own parser, which runs no callback.
+        The arguments are read by Click's own parser, which runs no callback. When it cannot
+        split them, such as on an unknown option, the option is looked for along the whole
+        line, as global options are.
         """
         root = ctx.find_root()
         param = next((p for p in getattr(self, "params", []) if p.name == "output_format"), None)
@@ -124,8 +126,10 @@ class HandleResponseMixin:
             # noinspection PyUnresolvedReferences
             values = self.make_parser(ctx).parse_args(args=list(args))[0]
         except click_extra.ClickException:
-            # Arguments Click cannot split, such as an unknown option: keep the default.
-            return
+            # Lazy import to break a circular dependency: decorators imports the mixins.
+            from pyclifer.core.decorators import GroupDecorator
+
+            values = GroupDecorator._extract_params(args, [param])[0]
         value = values.get(param.name) or param.value_from_envvar(ctx)
         if value:
             root.meta["pyclifer.output_format"] = str(value).lower()

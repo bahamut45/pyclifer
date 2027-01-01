@@ -189,6 +189,34 @@ class TestUsageErrorsInStructuredFormat:
         assert payload["error_code"] == ExitCode.ERROR
         assert payload["data"]["error_type"] == "click_error"
 
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ["-o", "yaml", "--nope", "greet"],
+            ["--nope", "-o", "yaml", "greet"],
+            ["--nope", "value", "-o", "yaml", "greet"],
+            ["--nope", "value", "--output-format=yaml", "greet"],
+            ["--nope", "greet", "-o", "yaml"],
+        ],
+        ids=["before it", "after it", "with a value", "long with =", "after the command"],
+    )
+    def test_unknown_option_before_the_command_keeps_the_asked_format(self, args):
+        """Click stops on the unknown option before it processes --output-format."""
+        result = invoke(_make_usage_app(output_format_default="table"), args)
+
+        assert result.exit_code == 2
+        assert result.yaml["success"] is False
+        assert "No such option '--nope'" in result.yaml["message"]
+
+    def test_unknown_option_without_a_format_keeps_the_screen_only(self):
+        app = _make_usage_app(output_format_default="table")
+
+        result = invoke(app, ["--nope", "--", "-o", "yaml"])
+
+        assert result.exit_code == 2
+        assert result.output == ""
+        assert "No such option '--nope'" in result.stderr
+
     def test_successful_call_is_unchanged(self):
         result = invoke(_make_usage_app(), ["--token", "t", "greet", "--name", "bob"])
         assert result.exit_code == 0
