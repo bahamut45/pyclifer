@@ -171,7 +171,7 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             config_errors: What an unusable discovered file does: "error" stops the command,
                 "warn" leaves the file out with a warning. A file named directly to the option
                 always stops the command. A pattern or a folder given to it takes the first
-                readable file.
+                usable file.
             **kwargs: Keyword arguments.
 
         Raises:
@@ -262,9 +262,9 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         click-extra sorts the matches of a single pattern alphabetically, which would
         override the priority order built by default_pattern (system before user).
         Searching sub-patterns one at a time keeps that order. A value given to the option
-        is not split, so the file applied is the one click-extra picks. Files that cannot be read
-        are reported instead of being handed to click-extra, which would crash on them or
-        skip them without a word, depending on its version.
+        is not split, so the file applied is the one click-extra picks. Files that cannot be
+        used are reported instead of being handed to click-extra, which would crash on them
+        or skip them without a word.
 
         Args:
             pattern: Pipe-separated glob patterns, or a single pattern or URL.
@@ -274,12 +274,12 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
 
         Raises:
             FileNotFoundError: When no sub-pattern matches any file.
-            ClickException: When a file cannot be read and that stops the command.
+            ClickException: When a file cannot be used and that stops the command.
         """
         explicit = self._given_by_the_user()
         found = False
         for sub_pattern in [pattern] if explicit else pattern.split("|"):
-            for target in self._readable_targets(sub_pattern, explicit):
+            for target in self._usable_targets(sub_pattern, explicit):
                 try:
                     for result in super().search_and_read_file(target):
                         found = True
@@ -314,7 +314,7 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         ctx = get_current_context(silent=True)
         return ctx is not None and ctx.meta.get(_CONFIG_EXPLICIT, False)
 
-    def _readable_targets(self, pattern: str, explicit: bool) -> Iterator[str]:
+    def _usable_targets(self, pattern: str, explicit: bool) -> Iterator[str]:
         """Yield what click-extra can safely read for one pattern."""
         found = [] if pattern.startswith(("http://", "https://")) else self._local_files(pattern)
         if not found:
@@ -335,18 +335,18 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         several = explicit and files != [Path(pattern).expanduser().resolve()]
         stops = not several and (explicit or self.config_errors == "error")
         skipped: list[tuple[Path, str]] = []
-        readable = False
+        usable = False
         for path in files:
-            cause = self._why_unreadable(path)
+            cause = self._why_unusable(path)
             if cause is None:
-                readable = True
+                usable = True
                 self._warn_unusable(skipped)
                 yield _FoundFile(path)
             elif stops:
                 raise self._unusable(path, cause)
             else:
                 skipped.append((path, cause))
-        if several and not readable:
+        if several and not usable:
             raise self._unusable(*skipped[0])
         self._warn_unusable(skipped)
 
@@ -378,22 +378,31 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         """
         return not self._formats_matching(path.name) and path.stat().st_size > 0
 
-    def _why_unreadable(self, path: Path) -> str | None:
-        """Return why a file cannot be read, or None when it can."""
-        as_text = any(
-            file_format not in _BINARY_FORMATS for file_format in self._formats_matching(path.name)
-        )
+    def _why_unusable(self, path: Path) -> str | None:
+        """Return why a file cannot be used, or None when it can."""
+        formats = self._formats_matching(path.name)
+        content = ""
         try:
-            if as_text:
-                path.read_text(encoding="utf-8")
+            if any(file_format not in _BINARY_FORMATS for file_format in formats):
+                content = path.read_text(encoding="utf-8")
+                blank = not content.strip()
             else:
                 with path.open("rb"):
                     pass
+                blank = path.stat().st_size == 0
         except UnicodeDecodeError:
             return "not valid UTF-8"
         except OSError as error:
             return error.strerror or str(error)
-        return None
+        # Parsing INI or XML needs the parameters of the running command.
+        if blank or not formats or get_current_context(silent=True) is None:
+            return None
+        # A file holding no setting parses to an empty table, which is not a failure.
+        tables = self.parse_conf(content, formats=formats, location=path)
+        if next(iter(tables), None) is not None:
+            return None
+        names = [f.name for f in formats if f is not ConfigFormat.PYPROJECT_TOML]
+        return f"not a valid {' or '.join(names)} configuration"
 
     @staticmethod
     def _unusable(path: Path, cause: str) -> click_extra.ClickException:
@@ -550,7 +559,7 @@ class GroupConfig:
 
     # Feature flags
     add_config_option: bool = False
-    # What a configuration file that cannot be read does: "error" or "warn".
+    # What a configuration file that cannot be used does: "error" or "warn".
     config_errors: str = "error"
     add_verbosity_option: bool = False
     add_log_file_option: bool = False

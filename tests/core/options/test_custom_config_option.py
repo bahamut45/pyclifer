@@ -752,6 +752,29 @@ class TestCustomConfigOptionUnusableFile:
         with pytest.raises(click_extra.ClickException, match="not valid UTF-8"):
             list(option_.search_and_read_file(str(tmp_path / ".apprc")))
 
+    def test_malformed_file_stops_the_command(self, app_dir):
+        (app_dir / "config.toml").write_text("[cli\n")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == 1
+        assert "not a valid TOML configuration" in result.stderr
+
+    def test_file_without_settings_is_not_reported(self, app_dir):
+        (app_dir / "config.toml").write_text("# nothing\n")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == 0
+
+    def test_content_is_not_judged_outside_a_command(self, tmp_path):
+        (tmp_path / "config.ini").write_text("[cli]\nname = x\n")
+        option_ = CustomConfigOption(["--config"])
+
+        found = list(option_.search_and_read_file(str(tmp_path / "config.ini")))
+
+        assert len(found) == 1
+
     def test_outside_a_command_the_setting_applies(self, tmp_path):
         self._latin1(tmp_path / "config.toml")
         option_ = CustomConfigOption(["--config"])
