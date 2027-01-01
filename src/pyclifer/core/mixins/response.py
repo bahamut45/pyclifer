@@ -2,16 +2,21 @@
 
 import logging
 from collections.abc import Callable
+from itertools import zip_longest
 from typing import Any
 
 import click_extra
 
 from ..events import PENDING_ERROR_META
+from ..output.formats import OUTPUT_FORMATS
 
 _log = logging.getLogger(__name__)
 
 _STRUCTURED_FORMATS = ("json", "yaml")
 """Output formats in which a Click error is answered with a Response."""
+
+_WRITTEN_FORMAT_META = "pyclifer.output_format_written"
+"""Meta key holding the output format written on the command line."""
 
 _PYCLIFER_RESPONSE_DECIDED = "_pyclif_response_decided"
 """Attribute set on a command callback before Click registers it, to signal
@@ -94,8 +99,13 @@ class HandleResponseMixin:
         Returns:
             The remaining arguments, as returned by Click.
         """
-        # Click consumes the list it parses, and an error may need it afterwards.
-        given = list(args)
+        # Read before Click parses: an error can stop it before it reaches the option,
+        # here or on a subcommand.
+        param = next((p for p in getattr(self, "params", []) if p.name == "output_format"), None)
+        if param is not None and ctx.parent is None:
+            written = self._written_output_format(args, param.opts)
+            if written:
+                ctx.meta[_WRITTEN_FORMAT_META] = written
         try:
             # noinspection PyUnresolvedReferences
             return super().parse_args(ctx, args)
@@ -103,7 +113,8 @@ class HandleResponseMixin:
             # On a bare call click-extra swallows an error raised by an event handler,
             # then Click shows the help. Report the handler error rather than lose it.
             pending = ctx.meta.pop(PENDING_ERROR_META, None)
-            self._read_output_format(ctx, given)
+            if param is not None:
+                self._read_environment_format(ctx, param)
             if pending is None or pending is error:
                 self._answer_click_exception(ctx, error)
                 raise
@@ -111,27 +122,34 @@ class HandleResponseMixin:
             pending.show()
             raise
 
-    def _read_output_format(self, ctx: click_extra.Context, args: list[str]) -> None:
-        """Record the output format asked for when an error came before Click processed it.
+    @staticmethod
+    def _written_output_format(args: list[str], declarations: list[str]) -> str | None:
+        """Return the last output format written on a command line, in any of its forms.
 
-        The arguments are read by Click's own parser, which runs no callback. When it cannot
-        split them, such as on an unknown option, the option is looked for along the whole
-        line, as global options are.
+        The forms are `-o json`, `-ojson`, `--output-format json` and `--output-format=json`.
         """
-        root = ctx.find_root()
-        param = next((p for p in getattr(self, "params", []) if p.name == "output_format"), None)
-        if param is None or "pyclifer.output_format" in root.meta:
-            return
-        try:
-            # noinspection PyUnresolvedReferences
-            values = self.make_parser(ctx).parse_args(args=list(args))[0]
-        except click_extra.ClickException:
-            # Lazy import to break a circular dependency: decorators imports the mixins.
-            from pyclifer.core.decorators import GroupDecorator
+        tokens = args[: args.index("--")] if "--" in args else args
+        written = None
+        for token, following in zip_longest(tokens, tokens[1:], fillvalue=""):
+            for declaration in declarations:
+                long = declaration.startswith("--")
+                if token == declaration:
+                    value = following
+                elif long and token.startswith(f"{declaration}="):
+                    value = token[len(declaration) + 1 :]
+                elif not long and token.startswith(declaration):
+                    value = token[len(declaration) :]
+                else:
+                    continue
+                if value.lower() in OUTPUT_FORMATS:
+                    written = value.lower()
+        return written
 
-            values = GroupDecorator._extract_params(args, [param])[0]
-        value = values.get(param.name) or param.value_from_envvar(ctx)
-        if value:
+    def _read_environment_format(self, ctx: click_extra.Context, param: Any) -> None:
+        """Record the format of the environment when an error came before Click read it."""
+        root = ctx.find_root()
+        value = param.value_from_envvar(ctx)
+        if value and "pyclifer.output_format" not in root.meta:
             root.meta["pyclifer.output_format"] = str(value).lower()
 
     def invoke(self, ctx: click_extra.Context) -> Any:
@@ -167,7 +185,10 @@ class HandleResponseMixin:
             return
         root = ctx.find_root()
         default_format = getattr(root.command, "output_format_default", self.output_format_default)
-        output_format = root.meta.get("pyclifer.output_format", default_format)
+        # What was written wins over what Click had time to process.
+        output_format = root.meta.get(_WRITTEN_FORMAT_META) or root.meta.get(
+            "pyclifer.output_format", default_format
+        )
         if output_format not in _STRUCTURED_FORMATS:
             return
 
