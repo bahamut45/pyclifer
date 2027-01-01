@@ -357,6 +357,19 @@ class TestAddCommand:
 class TestGeneratedCommandRuns:
     """Run a generated command, since writing the files does not prove they import."""
 
+    @staticmethod
+    def _assert_runs(root, args: list[str]) -> None:
+        """Run the generated CLI in a fresh process and check it answers with success."""
+        completed = subprocess.run(
+            [sys.executable, "-c", "from my_app.cli import app; app()", *args, "-o", "json"],
+            env={**os.environ, "PYTHONPATH": str(root / "src")},
+            capture_output=True,
+            text=True,
+        )
+
+        assert completed.returncode == 0, completed.stderr
+        assert json.loads(completed.stdout)["success"] is True
+
     @pytest.mark.parametrize(
         ("app", "options", "args"),
         [
@@ -371,15 +384,27 @@ class TestGeneratedCommandRuns:
         list(project.add_app(app, **options))
         list(project.add_command("list", app))
 
-        completed = subprocess.run(
-            [sys.executable, "-c", "from my_app.cli import app; app()", *args, "-o", "json"],
-            env={**os.environ, "PYTHONPATH": str(tmp_path / "my-app" / "src")},
-            capture_output=True,
-            text=True,
-        )
+        self._assert_runs(tmp_path / "my-app", args)
 
-        assert completed.returncode == 0, completed.stderr
-        assert json.loads(completed.stdout)["success"] is True
+    @pytest.mark.parametrize(
+        ("groups", "options"),
+        [
+            (["users"], {}),
+            (["users"], {"with_core": True}),
+            (["users", "keys"], {}),
+        ],
+        ids=["one-level", "with-core-parent", "two-levels"],
+    )
+    def test_nested_group_command_runs(self, project, tmp_path, groups, options) -> None:
+        """A command added to a nested group answers in a fresh process."""
+        list(project.add_app("demo", **options))
+        path = "demo"
+        for group in groups:
+            list(project.add_group(group, path))
+            path = f"{path}.{group}"
+        list(project.add_command("list", path))
+
+        self._assert_runs(tmp_path / "my-app", ["demo", *groups, "list"])
 
 
 class TestAddCommands:
