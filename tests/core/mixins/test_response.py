@@ -197,16 +197,40 @@ class TestUsageErrorsInStructuredFormat:
             ["--nope", "value", "-o", "yaml", "greet"],
             ["--nope", "value", "--output-format=yaml", "greet"],
             ["--nope", "greet", "-o", "yaml"],
+            ["--nope", "-oyaml", "greet"],
+            ["--nope", "value", "-oYAML", "greet"],
+            ["--token", "t", "greet", "-oyaml", "--nope"],
+            ["--token", "t", "greet", "--nope", "-oyaml"],
+            ["--nope", "-o", "json", "-o", "yaml", "greet"],
         ],
-        ids=["before it", "after it", "with a value", "long with =", "after the command"],
+        ids=[
+            "before it",
+            "after it",
+            "with a value",
+            "long with =",
+            "after the command",
+            "joined",
+            "joined after a value",
+            "joined before it, on the command",
+            "joined after it, on the command",
+            "the last one wins",
+        ],
     )
     def test_unknown_option_before_the_command_keeps_the_asked_format(self, args):
         """Click stops on the unknown option before it processes --output-format."""
         result = invoke(_make_usage_app(output_format_default="table"), args)
 
         assert result.exit_code == 2
-        assert result.yaml["success"] is False
+        # A JSON document is valid YAML too: the first line tells them apart.
+        assert result.output.startswith("success: false")
         assert "No such option '--nope'" in result.yaml["message"]
+
+    def test_the_environment_gives_the_format_when_none_is_written(self, monkeypatch):
+        monkeypatch.setenv("REPRO_OUTPUT_FORMAT", "yaml")
+
+        result = invoke(_make_usage_app(output_format_default="table"), ["--nope", "greet"])
+
+        assert result.output.startswith("success: false")
 
     def test_unknown_option_without_a_format_keeps_the_screen_only(self):
         app = _make_usage_app(output_format_default="table")
