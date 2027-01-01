@@ -198,6 +198,7 @@ Or set a permanent default in a config file:
 
 ```toml
 # ~/.config/myapp/config.toml
+[myapp]
 output-format = "raw"
 ```
 
