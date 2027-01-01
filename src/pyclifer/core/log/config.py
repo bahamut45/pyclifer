@@ -171,22 +171,13 @@ def configure_rich_logging(
 
         _preconfigure_click_extra_logger(shared_handler)
 
-        basicConfig(
-            stream_handler_class=RichExtraStreamHandler,
-            formatter_class=RichExtraFormatter,
-            force=True,
-        )
-
-        # Replace the generic handler added by basicConfig with our configured shared instance
-        root_logger = logging.getLogger()
-        for h in list(root_logger.handlers):
-            if type(h) is RichExtraStreamHandler and h is not shared_handler:
-                root_logger.removeHandler(h)
-
-        if shared_handler not in root_logger.handlers:  # pragma: no branch
-            root_logger.addHandler(shared_handler)
+        # The handler goes through click-extra's basicConfig, which remembers what it
+        # installed. Added by hand, it would not count as a configured console, and each run
+        # would lend the root logger a second handler that prints every record again.
+        basicConfig(handlers=[shared_handler], force=True)
 
         # Restore the saved handlers
+        root_logger = logging.getLogger()
         for h in kept_handlers:
             if h not in root_logger.handlers:  # pragma: no branch
                 root_logger.addHandler(h)
