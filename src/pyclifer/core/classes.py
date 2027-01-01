@@ -4,7 +4,6 @@ import copy
 import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from fnmatch import fnmatch
 from functools import partial
 from pathlib import Path
 from time import perf_counter
@@ -17,7 +16,7 @@ from click_extra import TimerOption, get_app_dir, get_current_context
 from click_extra.config import ConfigFormat, ConfigOption
 from extra_platforms import is_linux
 from rich_click import RichGroup, RichHelpConfiguration
-from wcmatch import glob
+from wcmatch import fnmatch, glob
 
 from .events import CONFIG_LOADED, PENDING_ERROR_META
 from .mixins import (
@@ -317,10 +316,19 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
 
     def _readable_targets(self, pattern: str, explicit: bool) -> Iterator[str]:
         """Yield what click-extra can safely read for one pattern."""
-        files = [] if pattern.startswith(("http://", "https://")) else self._local_files(pattern)
-        if not files:
+        found = [] if pattern.startswith(("http://", "https://")) else self._local_files(pattern)
+        if not found:
             # A URL, a stream, a folder or nothing at all: click-extra keeps its own handling.
             yield pattern
+            return
+        files = []
+        for path in found:
+            if self._is_never_read(path):
+                _log.debug(f"Ignoring configuration file {path}: no format matches its name.")
+            else:
+                files.append(path)
+        if not files:
+            # Passing the pattern on would make click-extra 9 read the files left out here.
             return
         # A pattern or a folder given to the option asks for the first usable file,
         # unlike a file named directly, which is the one the user wants.
@@ -354,13 +362,26 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
                     files.append(path)
         return files
 
+    def _formats_matching(self, name: str) -> list[ConfigFormat]:
+        """Return the formats whose file patterns match a file name."""
+        return [
+            file_format
+            for file_format, name_patterns in self.file_format_patterns.items()
+            if fnmatch.fnmatch(name, name_patterns, flags=self.file_pattern_flags)
+        ]
+
+    def _is_never_read(self, path: Path) -> bool:
+        """Tell whether click-extra leaves a file alone, such as a hidden one.
+
+        It reads no file that no format matches, unless the file is empty. The
+        patterns of the formats match no name starting with a dot.
+        """
+        return not self._formats_matching(path.name) and path.stat().st_size > 0
+
     def _why_unreadable(self, path: Path) -> str | None:
         """Return why a file cannot be read, or None when it can."""
         as_text = any(
-            fnmatch(path.name, name_pattern)
-            for file_format, name_patterns in self.file_format_patterns.items()
-            if file_format not in _BINARY_FORMATS
-            for name_pattern in name_patterns
+            file_format not in _BINARY_FORMATS for file_format in self._formats_matching(path.name)
         )
         try:
             if as_text:

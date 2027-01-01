@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import click_extra
 import pytest
-from click_extra.config import ConfigOption
+from click_extra.config import ConfigFormat, ConfigOption
 from click_extra.context import CONF_SOURCE
 
 from pyclifer.core.classes import CustomConfigOption
@@ -733,6 +733,24 @@ class TestCustomConfigOptionUnusableFile:
 
         assert result.exit_code == 1
         assert "not valid UTF-8" in result.stderr
+
+    def test_hidden_file_is_left_alone(self, app_dir):
+        self._latin1(app_dir / ".config.toml")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == 0
+        assert "name=none" in result.output
+        assert "not valid UTF-8" not in result.stderr
+
+    def test_hidden_file_a_developer_asks_for_is_still_checked(self, tmp_path):
+        self._latin1(tmp_path / ".apprc")
+        option_ = CustomConfigOption(
+            ["--config"], file_format_patterns={ConfigFormat.TOML: ".apprc"}
+        )
+
+        with pytest.raises(click_extra.ClickException, match="not valid UTF-8"):
+            list(option_.search_and_read_file(str(tmp_path / ".apprc")))
 
     def test_outside_a_command_the_setting_applies(self, tmp_path):
         self._latin1(tmp_path / "config.toml")
