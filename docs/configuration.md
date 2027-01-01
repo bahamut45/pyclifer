@@ -492,3 +492,6 @@ click-extra 10. The differences measured between the two:
 | `{env_info}` in a `version_option` message | prints a dictionary | `AttributeError` |
 
 Write configuration files in TOML, encoded in UTF-8, to get the same values on both.
+
+An application that uses `click_extra` directly should read its changelog. To stay on click-extra 9
+on Python 3.11 and later, add `click-extra<10` to the dependencies of your application.
