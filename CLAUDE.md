@@ -90,7 +90,7 @@ Specs and bugs are GitHub issues. No spec file and no progress file is kept in t
   of its milestone is released. Do not close it before.
 - One milestone per release. Its description lists the issues in order, with the reason for each
   position. An issue that cannot start before another one is marked as blocked by it.
-- A bug joins the current milestone and is handled after its specs, before the release, unless the
+- A bug joins the current milestone and is handled before the next spec starts, unless the
   maintainer defers it. A defect caused by the current item is fixed in that item. Each fix has a
   failing test first and its own commit.
 
