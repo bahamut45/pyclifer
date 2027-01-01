@@ -2,6 +2,7 @@
 
 import errno
 import os
+from importlib.metadata import version
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -799,3 +800,197 @@ class TestCustomConfigOptionUnusableFile:
 
         with pytest.raises(click_extra.ClickException, match="not valid UTF-8"):
             list(option_.search_and_read_file(str(tmp_path / "config.toml")))
+
+
+class TestCustomConfigOptionWrongShape:
+    """A section or a value of the wrong shape is reported by the commands that read it."""
+
+    @pytest.fixture
+    def app_dir(self, tmp_path, monkeypatch):
+        """Point the user config directory of the app named cli to an empty folder."""
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        directory = tmp_path / "cli"
+        directory.mkdir()
+        return directory
+
+    @staticmethod
+    def _make_app(**group_kwargs):
+        """Build an app with a command, and a subgroup holding another."""
+
+        @app_group(**group_kwargs)
+        def cli():
+            """App"""
+
+        @cli.group()
+        def sub():
+            """Sub"""
+
+        @sub.command()
+        @option("--size", default="small")
+        def deep(size):
+            """Deep"""
+            click_extra.echo(f"size={size}")
+
+        @cli.command()
+        @option("--name", default="none")
+        @option("--tag", multiple=True)
+        def show(name, tag):
+            """Show"""
+            click_extra.echo(f"name={name} tag={tag}")
+
+        return cli
+
+    @pytest.mark.parametrize(
+        ("content", "args", "message"),
+        [
+            ('cli = "x"\n', ["show"], "cli expects a table"),
+            ('[cli]\nshow = "x"\n', ["show"], "cli.show expects a table"),
+            ('[cli]\nsub = "x"\n', ["sub", "deep"], "cli.sub expects a table"),
+            ('[cli.sub]\ndeep = ["x"]\n', ["sub", "deep"], "cli.sub.deep expects a table"),
+            ('[cli.show]\ntag = "solo"\n', ["show"], "cli.show.tag expects a list"),
+        ],
+    )
+    @pytest.mark.parametrize("strict", [False, True])
+    def test_the_command_stops_and_names_the_key(self, app_dir, content, args, message, strict):
+        (app_dir / "config.toml").write_text(content)
+
+        result = invoke(self._make_app(config_strict=strict), args)
+
+        assert result.exit_code == ExitCode.INVALID_INPUT
+        # The error panel wraps the message wherever the path makes it.
+        screen = "".join(result.stderr.replace("│", "").split())
+        assert message.replace(" ", "") in screen
+
+    def test_another_command_runs(self, app_dir):
+        (app_dir / "config.toml").write_text('[cli.show]\ntag = "solo"\n')
+
+        result = invoke(self._make_app(), ["sub", "deep"])
+
+        assert result.exit_code == 0
+        assert "size=small" in result.output
+
+    @pytest.mark.parametrize(
+        ("content", "expected"),
+        [
+            ('[cli]\nshow = "x"\n', "name=good tag=()"),
+            ('[cli.show]\ntag = "solo"\n', "name=good tag=()"),
+        ],
+    )
+    def test_warn_keeps_what_the_other_files_set(self, app_dir, caplog, content, expected):
+        (app_dir / "a.toml").write_text('[cli.show]\nname = "good"\n')
+        (app_dir / "b.toml").write_text(content)
+
+        result = invoke(self._make_app(config_errors="warn"), ["show"])
+
+        assert result.exit_code == 0
+        assert expected in result.output
+        assert len([r for r in caplog.records if "b.toml" in r.getMessage()]) == 1
+
+    def test_ini_single_value_names_the_key(self, app_dir):
+        (app_dir / "config.ini").write_text("[cli.show]\nname = kept\ntag = solo\n")
+
+        result = invoke(self._make_app(config_errors="warn"), ["show"])
+
+        assert "name=kept tag=()" in result.output
+
+    def test_ini_rejected_for_another_reason_is_not_valid(self, app_dir):
+        (app_dir / "config.ini").write_text("[cli.show]\nname\n")
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == ExitCode.INVALID_INPUT
+        assert "not a valid" in result.stderr
+
+    def test_ini_broken_list_is_refused(self, app_dir):
+        (app_dir / "config.ini").write_text("[cli.show]\ntag = [x\n")
+
+        result = invoke(self._make_app(), ["show"])
+
+        # click-extra 10 refuses the file, 9 reads the value as a string.
+        cause = "expects a list" if version("click-extra").startswith("9") else "not a valid"
+        assert result.exit_code == ExitCode.INVALID_INPUT
+        assert cause.replace(" ", "") in "".join(result.stderr.replace("│", "").split())
+
+    def test_parsing_outside_a_command_checks_nothing(self):
+        option_ = CustomConfigOption()
+
+        assert option_._shape_problems({"cli": "x"}) == ({"cli": "x"}, [])
+
+    def test_blank_section_hides_nothing(self, app_dir):
+        (app_dir / "a.toml").write_text('[cli.show]\nname = "good"\n')
+        (app_dir / "b.toml").write_text('[cli]\nshow = ""\n')
+
+        result = invoke(self._make_app(config_strict=True), ["show"])
+
+        assert "name=good" in result.output
+        assert result.stderr == ""
+
+    def test_warn_computes_the_default_of_the_option(self, app_dir):
+        (app_dir / "config.toml").write_text('[cli]\nshow = "x"\n')
+
+        @app_group(config_errors="warn")
+        def cli():
+            """App"""
+
+        @cli.command()
+        @option("--name", default=lambda: "computed")
+        def show(name):
+            """Show"""
+            click_extra.echo(f"name={name}")
+
+        result = invoke(cli, ["show"])
+
+        assert "name=computed" in result.output
+
+    @pytest.mark.parametrize(
+        ("content", "message"),
+        [
+            ('[cli.show]\npair = "ab"\n', "cli.show.pair expects a list of 2 values"),
+            ('[cli.show]\nmany = ["a"]\n', "cli.show.many expects a list of lists of 2 values"),
+            ('[cli]\n"show.pair" = 5\n', "cli.show.pair expects a list of 2 values"),
+            ('"cli.show" = 5\n', "cli.show expects a table"),
+            ('[cli]\nshow = 5\n"show.pair" = "a b"\n', "cli.show expects a table"),
+            ('[cli]\n"show.pair" = "a b"\nshow = 5\n', "cli.show expects a table"),
+        ],
+    )
+    def test_values_and_dotted_keys_are_checked(self, app_dir, content, message):
+        (app_dir / "config.toml").write_text(content)
+
+        @app_group(config_strict=True)
+        def cli():
+            """App"""
+
+        @cli.command()
+        @option("--pair", nargs=2, type=str)
+        @option("--many", nargs=2, type=str, multiple=True)
+        @click_extra.argument("rest", required=False)
+        def show(pair, many, rest):
+            """Show"""
+
+        result = invoke(cli, ["show"])
+
+        assert result.exit_code == ExitCode.INVALID_INPUT
+        assert message.replace(" ", "") in "".join(result.stderr.replace("│", "").split())
+
+    def test_accepted_values_are_applied(self, app_dir):
+        (app_dir / "config.toml").write_text(
+            '[cli]\n"show.pair" = ["a", "b"]\n[cli.show]\nmany = []\nrest = "z"\n'
+        )
+
+        @app_group(config_strict=True)
+        def cli():
+            """App"""
+
+        @cli.command()
+        @option("--pair", nargs=2, type=str)
+        @option("--many", nargs=2, type=str, multiple=True)
+        @click_extra.argument("rest", required=False)
+        def show(pair, many, rest):
+            """Show"""
+            click_extra.echo(f"pair={pair}")
+
+        result = invoke(cli, ["show"])
+
+        assert result.exit_code == 0
+        assert "pair=('a', 'b')" in result.output
+        assert result.stderr == ""

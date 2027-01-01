@@ -488,3 +488,239 @@ class TestSettingValue:
 
         assert code != 0
         assert "config_errors must be 'error' or 'warn', got 'ignore'" in stderr
+
+
+# A group inside the application, and an option that takes several values.
+SHAPE_APP = """
+import json, os
+from pyclifer import Response, app_group, option
+
+@app_group(**json.loads(os.environ["APP_OPTIONS"]))
+def cli():
+    '''Test application.'''
+
+@cli.group()
+def sub():
+    '''Subgroup.'''
+
+@sub.command()
+@option("--size", default="small")
+def deep(size):
+    '''Show the size.'''
+    return Response(success=True, message="ok", data={"size": size})
+
+@cli.command()
+@option("--name", default="none")
+@option("--tag", multiple=True)
+@option("--pair", nargs=2, type=str)
+@option("--many", nargs=2, type=str, multiple=True)
+def show(name, tag, pair, many):
+    '''Show the values.'''
+    data = {"name": name, "tag": list(tag)}
+    data |= {"pair": list(pair)} if pair else {}
+    data |= {"many": [list(item) for item in many]} if many else {}
+    return Response(success=True, message="ok", data=data)
+
+cli(prog_name="cli")
+"""
+
+SHOW = ["-o", "json", "show"]
+DEEP = ["-o", "json", "sub", "deep"]
+
+TAG_LIST = "cli.show.tag expects a list"
+PAIR = "cli.show.pair expects a list of 2 values"
+GROUPS = "cli.show.many expects a list of lists of 2 values"
+
+# File name, content, command concerned, what the message says.
+SHAPES = {
+    "app section": ("b.toml", 'cli = "x"\n', SHOW, "cli expects a table"),
+    "command section": ("b.toml", '[cli]\nshow = "x"\n', SHOW, "cli.show expects a table"),
+    "group section": ("b.toml", '[cli]\nsub = "x"\n', DEEP, "cli.sub expects a table"),
+    "nested section": ("b.toml", '[cli.sub]\ndeep = ["x"]\n', DEEP, "cli.sub.deep expects a table"),
+    "toml scalar": ("b.toml", '[cli.show]\ntag = "solo"\n', SHOW, "cli.show.tag expects a list"),
+    "toml table": ("b.toml", '[cli.show.tag]\nk = "v"\n', SHOW, "cli.show.tag expects a list"),
+    "yaml scalar": (
+        "b.yaml",
+        "cli:\n  show:\n    tag: solo\n",
+        SHOW,
+        "cli.show.tag expects a list",
+    ),
+    "json scalar": (
+        "b.json",
+        '{"cli": {"show": {"tag": 5}}}',
+        SHOW,
+        "cli.show.tag expects a list",
+    ),
+    "ini scalar": ("b.ini", "[cli.show]\ntag = solo\n", SHOW, "cli.show.tag expects a list"),
+    "dotted value": ("b.toml", '[cli]\n"show.tag" = "solo"\n', SHOW, TAG_LIST),
+    "dotted from the top": ("b.toml", '"cli.show.tag" = "solo"\n', SHOW, TAG_LIST),
+    "dotted section": ("b.toml", '[cli]\n"sub.deep" = "x"\n', DEEP, "cli.sub.deep expects a table"),
+    "dotted group": ("b.yaml", "cli.sub: x\n", DEEP, "cli.sub expects a table"),
+    "too few values": ("b.toml", '[cli.show]\npair = "ab"\n', SHOW, PAIR),
+    "too many values": ("b.toml", '[cli.show]\npair = ["a", "b", "c"]\n', SHOW, PAIR),
+    "not values": ("b.toml", "[cli.show]\npair = 5\n", SHOW, PAIR),
+    "empty text": ("b.toml", '[cli.show]\npair = ""\n', SHOW, PAIR),
+    "empty values": ("b.toml", "[cli.show]\npair = []\n", SHOW, PAIR),
+    "table of values": ("b.toml", "[cli.show.pair]\nk = 1\nl = 2\n", SHOW, PAIR),
+    "ini values": ("b.ini", "[cli.show]\npair = ab\n", SHOW, PAIR),
+    "flat groups": ("b.toml", '[cli.show]\nmany = ["a", "b"]\n', SHOW, GROUPS),
+    "short group": ("b.toml", '[cli.show]\nmany = [["a"]]\n', SHOW, GROUPS),
+}
+shapes = pytest.mark.parametrize("shape", SHAPES.values(), ids=SHAPES.keys())
+strictness = pytest.mark.parametrize("strict", [False, True], ids=["by default", "strict"])
+
+
+def _run_shape(
+    home: Path, args: list[str], policy: str = "error", strict: bool = False
+) -> tuple[int, str, str]:
+    options = {"config_errors": policy, "config_strict": strict}
+    return _run(home, args, app=SHAPE_APP, extra_env={"APP_OPTIONS": json.dumps(options)})
+
+
+def _other(command: list[str]) -> list[str]:
+    """Return a command that does not read the wrong section."""
+    return SHOW if command == DEEP else DEEP
+
+
+@shapes
+class TestWrongShape:
+    """A section or a value that does not have the shape the application expects."""
+
+    @strictness
+    def test_the_command_concerned_stops_and_names_the_key(self, home, config_dir, shape, strict):
+        name, content, command, message = shape
+        (config_dir / name).write_text(content)
+
+        code, stdout, stderr = _run_shape(home, command, strict=strict)
+
+        assert code == ExitCode.INVALID_INPUT
+        assert "Traceback" not in stderr
+        assert _says(stderr, f"{config_dir / name}: {message}.")
+        assert json.loads(stdout)["success"] is False
+
+    def test_another_command_runs_by_default(self, home, config_dir, shape):
+        name, content, command, _ = shape
+        (config_dir / name).write_text(content)
+        # "cli expects a table" concerns every command of the application.
+        if content.startswith("cli = "):
+            pytest.skip("the whole application reads this section")
+
+        code, stdout, stderr = _run_shape(home, _other(command))
+
+        assert (code, stderr) == (0, "")
+        assert json.loads(stdout)["success"] is True
+
+    def test_strict_stops_every_command(self, home, config_dir, shape):
+        name, content, command, message = shape
+        (config_dir / name).write_text(content)
+
+        code, _, stderr = _run_shape(home, _other(command), strict=True)
+
+        assert code == ExitCode.INVALID_INPUT
+        assert _says(stderr, message)
+
+    @strictness
+    def test_warn_keeps_the_good_values(self, home, config_dir, shape, strict):
+        name, content, command, message = shape
+        (config_dir / "a.toml").write_text(
+            '[cli.show]\nname = "good"\n[cli.sub.deep]\nsize = "xl"\n'
+        )
+        (config_dir / name).write_text(content)
+
+        code, stdout, stderr = _run_shape(home, command, policy="warn", strict=strict)
+
+        assert code == 0
+        assert _says(stderr, f"{config_dir / name}: {message}.")
+        expected = {"size": "xl"} if command == DEEP else {"name": "good", "tag": []}
+        assert json.loads(stdout)["data"] == expected
+
+
+class TestWrongShapeNeighbours:
+    """What a wrong shape must not prevent."""
+
+    @pytest.mark.parametrize("args", [[], ["show", "--help"], ["sub", "--help"]])
+    def test_help_stays_available(self, home, config_dir, args):
+        (config_dir / "b.toml").write_text('[cli]\nsub = "x"\n[cli.show]\ntag = "solo"\n')
+
+        code, stdout, stderr = _run_shape(home, args)
+
+        assert code == (2 if not args else 0)
+        assert "Usage:" in stdout + stderr
+        assert "Traceback" not in stderr
+
+    def test_a_value_given_on_the_command_line_is_used(self, home, config_dir):
+        (config_dir / "b.toml").write_text('[cli.show]\ntag = "solo"\n')
+
+        code, stdout, _ = _run_shape(home, [*SHOW, "--tag", "z"])
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["tag"] == ["z"]
+
+    @pytest.mark.parametrize(
+        "content",
+        ['[cli]\nshow = ""\n', "[cli.show]\ntag = []\n", '[other]\nshow = "x"\n'],
+        ids=["blank section", "empty list", "another application"],
+    )
+    def test_nothing_is_reported(self, home, config_dir, content):
+        (config_dir / "b.toml").write_text(content)
+
+        code, stdout, stderr = _run_shape(home, SHOW, strict=True)
+
+        assert (code, stderr) == (0, "")
+        assert json.loads(stdout)["data"] == {"name": "good", "tag": []}
+
+    @pytest.mark.parametrize(
+        ("name", "content", "expected"),
+        [
+            ("b.toml", '[cli.show]\npair = "a b"\n', {"pair": ["a", "b"]}),
+            ("b.toml", '[cli.show]\npair = ["a", "b"]\n', {"pair": ["a", "b"]}),
+            ("b.ini", "[cli.show]\npair = a b\n", {"pair": ["a", "b"]}),
+            ("b.toml", '[cli.show]\nmany = [["a", "b"]]\n', {"many": [["a", "b"]]}),
+            ("b.toml", '[cli]\n"show.tag" = ["x"]\n', {"tag": ["x"]}),
+            ("b.toml", '"cli.show.tag" = ["x"]\n', {"tag": ["x"]}),
+        ],
+        ids=["text", "list", "ini text", "groups", "dotted", "dotted from the top"],
+    )
+    def test_a_value_click_accepts_is_applied(self, home, config_dir, name, content, expected):
+        (config_dir / name).write_text(content)
+
+        code, stdout, stderr = _run_shape(home, SHOW, strict=True)
+
+        assert (code, stderr) == (0, "")
+        assert json.loads(stdout)["data"] == {"name": "good", "tag": []} | expected
+
+    def test_an_ini_file_wrong_for_another_reason_keeps_its_message(self, home, config_dir):
+        (config_dir / "b.ini").write_text("[cli.show]\nname\n")
+
+        code, _, stderr = _run_shape(home, SHOW)
+
+        assert code == ExitCode.INVALID_INPUT
+        assert _says(stderr, "b.ini: not a valid INI configuration.")
+
+
+@pytest.mark.parametrize(
+    "content",
+    ['cli = ""\n', "[cli]\nshow = []\n", '[cli]\nsub = ""\n'],
+    ids=["application", "command", "group"],
+)
+class TestBlankSection:
+    """A blank section holds no setting: it hides nothing and breaks nothing."""
+
+    def test_the_other_files_still_apply(self, home, config_dir, content):
+        (config_dir / "a.toml").write_text(
+            '[cli.show]\nname = "good"\n[cli.sub.deep]\nsize = "xl"\n'
+        )
+        (config_dir / "b.toml").write_text(content)
+
+        for args, expected in ((SHOW, {"name": "good", "tag": []}), (DEEP, {"size": "xl"})):
+            code, stdout, stderr = _run_shape(home, args, strict=True)
+
+            assert (code, stderr) == (0, "")
+            assert json.loads(stdout)["data"] == expected
+
+    def test_alone_it_is_not_an_empty_configuration(self, home, config_dir, content):
+        (config_dir / "a.toml").write_text(content)
+
+        code, _, stderr = _run_shape(home, DEEP)
+
+        assert (code, stderr) == (0, "")

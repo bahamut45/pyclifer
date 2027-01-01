@@ -34,7 +34,9 @@ Extends click-extra's config option with multi-location Linux config file search
 (`/etc/<app>/`, `~/.config/<app>/`, etc.). It also emits the `config.loaded` event on its group
 once the configuration is resolved (see [Lifecycle events](../how-to/lifecycle-events.md)).
 A file it cannot use is named in an error, or in a warning with `config_errors="warn"` (see
-[Files That Cannot Be Used](../configuration.md#files-that-cannot-be-used)).
+[Files That Cannot Be Used](../configuration.md#files-that-cannot-be-used)). It reports a section or a
+value of the wrong shape too, for the commands that read it or, with `config_strict=True`, for the whole
+file (see [Wrong Shape](../configuration.md#wrong-shape)).
 
 ::: pyclifer.CustomConfigOption
 

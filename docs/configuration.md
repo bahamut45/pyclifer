@@ -259,7 +259,7 @@ myapp --config /path/to/custom-config.toml connect
 
 ## Files That Cannot Be Used
 
-A configuration file that cannot be used stops the command. The message names the file and the cause:
+A configuration file that cannot be read or parsed stops the command. The message names the file and the cause:
 
 ```
 Cannot read the configuration file /home/alice/.config/myapp/config.toml: not valid UTF-8.
@@ -313,6 +313,47 @@ when none can be used.
 The warning is a log record, so `--verbosity ERROR` hides it. Any other value of `config_errors` raises
 `ValueError`.
 
+### Wrong Shape
+
+A file can be valid and still not fit the application. These shapes are checked, in the section of the
+application, with keys written as tables or with dots (`"show.tag"`):
+
+| The key names | It must hold | Message |
+|---|---|---|
+| the application, a group or a command | a table | `expects a table` |
+| an option with `multiple=True` | a list | `expects a list` |
+| an option with `nargs=2` | a list of 2 values, or a text that click splits into 2, such as `"a b"` | `expects a list of 2 values` |
+| an option with both | a list of lists of 2 values | `expects a list of lists of 2 values` |
+
+```
+Cannot read the configuration file /home/alice/.config/myapp/config.toml: myapp.deploy.tag expects a list.
+```
+
+The exit code is `ExitCode.INVALID_INPUT` (5). `config_strict` says which commands are concerned:
+
+```python
+from pyclifer import app_group
+
+
+@app_group(config_strict=True)
+def cli():
+    """My CLI that refuses a file with anything misshapen."""
+    pass
+```
+
+With `tag = "solo"` in the section of `deploy`:
+
+| | `config_strict=False`, the default | `config_strict=True` |
+|---|---|---|
+| `config_errors="error"` | `deploy` stops, the other commands run | every command stops |
+| `config_errors="warn"` | `deploy` warns and runs without this value | the whole file is left out, with a warning |
+
+By default the error appears only when the value is needed: not for another command, not for `--help`,
+and not when the option is given on the command line or by its environment variable.
+
+An empty section holds no setting and is ignored. Keys the application does not know are not checked:
+`config_strict` is not the option of the same name that `click_extra` commands take.
+
 ### Hidden Files
 
 A file whose name starts with a dot, such as `.local.toml`, is never read: none of the file patterns
@@ -360,6 +401,7 @@ from pyclifer import app_group, CustomConfigOption
     cls=CustomConfigOption,
     help="Custom configuration file location",
     config_errors="warn",  # optional, "error" by default
+    config_strict=True,  # optional, False by default
 )
 @app_group(add_config_option=False)
 def cli():
