@@ -736,7 +736,9 @@ class TestCustomConfigOptionUnusableFile:
         result = invoke(self._make_app(), ["--config", str(tmp_path / "*.toml"), "show"])
 
         assert result.exit_code == ExitCode.INVALID_INPUT
-        assert "not valid UTF-8" in result.stderr
+        # The error panel wraps where the length of the temporary path puts it.
+        screen = "".join(result.stderr.replace("│", "").split())
+        assert "notvalidUTF-8" in screen
 
     def test_hidden_file_is_left_alone(self, app_dir):
         self._latin1(app_dir / ".config.toml")
