@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon-96x96.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2206,39 +2206,39 @@ inherits the global Rich configuration.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/pyclifer/core/log/config.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-436">436</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-427">427</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-428">428</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-429">429</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-430">430</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-431">431</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-432">432</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-433">433</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-434">434</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-435">435</a></span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-436">436</a></span>
 <span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-437">437</a></span>
 <span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-438">438</a></span>
 <span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-439">439</a></span>
 <span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-440">440</a></span>
 <span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-441">441</a></span>
 <span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-442">442</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-443">443</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-444">444</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-445">445</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-446">446</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-447">447</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-448">448</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-449">449</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-450">450</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-451">451</a></span>
-<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-452">452</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="pyclifer.get_configured_logger--source--__codelineno-0-436" name="pyclifer.get_configured_logger--source--__codelineno-0-436"></a><span class="k">def</span><span class="w"> </span><span class="nf">get_configured_logger</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SupportsTraceLogger</span><span class="p">:</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-437" name="pyclifer.get_configured_logger--source--__codelineno-0-437"></a><span class="w">    </span><span class="sd">"""Get a logger that automatically benefits from global Rich configuration.</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-438" name="pyclifer.get_configured_logger--source--__codelineno-0-438"></a>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-439" name="pyclifer.get_configured_logger--source--__codelineno-0-439"></a><span class="sd">    This function simply retrieves a standard logger that automatically</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-440" name="pyclifer.get_configured_logger--source--__codelineno-0-440"></a><span class="sd">    inherits the global Rich configuration.</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-441" name="pyclifer.get_configured_logger--source--__codelineno-0-441"></a>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-442" name="pyclifer.get_configured_logger--source--__codelineno-0-442"></a><span class="sd">    Args:</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-443" name="pyclifer.get_configured_logger--source--__codelineno-0-443"></a><span class="sd">        name: Logger name (optional).</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-444" name="pyclifer.get_configured_logger--source--__codelineno-0-444"></a>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-445" name="pyclifer.get_configured_logger--source--__codelineno-0-445"></a><span class="sd">    Returns:</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-446" name="pyclifer.get_configured_logger--source--__codelineno-0-446"></a><span class="sd">        Logger automatically configured with Rich capabilities.</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-447" name="pyclifer.get_configured_logger--source--__codelineno-0-447"></a><span class="sd">    """</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-448" name="pyclifer.get_configured_logger--source--__codelineno-0-448"></a>    <span class="c1"># Lazy: pyclifer/__init__.py imports this module. The name is read when the function runs,</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-449" name="pyclifer.get_configured_logger--source--__codelineno-0-449"></a>    <span class="c1"># so it does not depend on the order of the imports in that file.</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-450" name="pyclifer.get_configured_logger--source--__codelineno-0-450"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">__app_name__</span>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-451" name="pyclifer.get_configured_logger--source--__codelineno-0-451"></a>
-<a id="pyclifer.get_configured_logger--source--__codelineno-0-452" name="pyclifer.get_configured_logger--source--__codelineno-0-452"></a>    <span class="k">return</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="n">__app_name__</span><span class="p">)</span>  <span class="c1"># type: ignore[return-value]</span>
+<span class="normal"><a href="#pyclifer.get_configured_logger--source--__codelineno-0-443">443</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="pyclifer.get_configured_logger--source--__codelineno-0-427" name="pyclifer.get_configured_logger--source--__codelineno-0-427"></a><span class="k">def</span><span class="w"> </span><span class="nf">get_configured_logger</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SupportsTraceLogger</span><span class="p">:</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-428" name="pyclifer.get_configured_logger--source--__codelineno-0-428"></a><span class="w">    </span><span class="sd">"""Get a logger that automatically benefits from global Rich configuration.</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-429" name="pyclifer.get_configured_logger--source--__codelineno-0-429"></a>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-430" name="pyclifer.get_configured_logger--source--__codelineno-0-430"></a><span class="sd">    This function simply retrieves a standard logger that automatically</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-431" name="pyclifer.get_configured_logger--source--__codelineno-0-431"></a><span class="sd">    inherits the global Rich configuration.</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-432" name="pyclifer.get_configured_logger--source--__codelineno-0-432"></a>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-433" name="pyclifer.get_configured_logger--source--__codelineno-0-433"></a><span class="sd">    Args:</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-434" name="pyclifer.get_configured_logger--source--__codelineno-0-434"></a><span class="sd">        name: Logger name (optional).</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-435" name="pyclifer.get_configured_logger--source--__codelineno-0-435"></a>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-436" name="pyclifer.get_configured_logger--source--__codelineno-0-436"></a><span class="sd">    Returns:</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-437" name="pyclifer.get_configured_logger--source--__codelineno-0-437"></a><span class="sd">        Logger automatically configured with Rich capabilities.</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-438" name="pyclifer.get_configured_logger--source--__codelineno-0-438"></a><span class="sd">    """</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-439" name="pyclifer.get_configured_logger--source--__codelineno-0-439"></a>    <span class="c1"># Lazy: pyclifer/__init__.py imports this module. The name is read when the function runs,</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-440" name="pyclifer.get_configured_logger--source--__codelineno-0-440"></a>    <span class="c1"># so it does not depend on the order of the imports in that file.</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-441" name="pyclifer.get_configured_logger--source--__codelineno-0-441"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">__app_name__</span>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-442" name="pyclifer.get_configured_logger--source--__codelineno-0-442"></a>
+<a id="pyclifer.get_configured_logger--source--__codelineno-0-443" name="pyclifer.get_configured_logger--source--__codelineno-0-443"></a>    <span class="k">return</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="n">__app_name__</span><span class="p">)</span>  <span class="c1"># type: ignore[return-value]</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -2468,16 +2468,7 @@ pyclifer is replaced and those are kept.</p>
 <span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-185">185</a></span>
 <span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-186">186</a></span>
 <span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-187">187</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-188">188</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-189">189</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-190">190</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-191">191</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-192">192</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-193">193</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-194">194</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-195">195</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-196">196</a></span>
-<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-197">197</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="pyclifer.configure_rich_logging--source--__codelineno-0-118" name="pyclifer.configure_rich_logging--source--__codelineno-0-118"></a><span class="k">def</span><span class="w"> </span><span class="nf">configure_rich_logging</span><span class="p">(</span>
+<span class="normal"><a href="#pyclifer.configure_rich_logging--source--__codelineno-0-188">188</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="pyclifer.configure_rich_logging--source--__codelineno-0-118" name="pyclifer.configure_rich_logging--source--__codelineno-0-118"></a><span class="k">def</span><span class="w"> </span><span class="nf">configure_rich_logging</span><span class="p">(</span>
 <a id="pyclifer.configure_rich_logging--source--__codelineno-0-119" name="pyclifer.configure_rich_logging--source--__codelineno-0-119"></a>    <span class="n">use_rich</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <a id="pyclifer.configure_rich_logging--source--__codelineno-0-120" name="pyclifer.configure_rich_logging--source--__codelineno-0-120"></a>    <span class="n">rich_tracebacks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <a id="pyclifer.configure_rich_logging--source--__codelineno-0-121" name="pyclifer.configure_rich_logging--source--__codelineno-0-121"></a>    <span class="n">enable_secrets_filter</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -2533,30 +2524,21 @@ pyclifer is replaced and those are kept.</p>
 <a id="pyclifer.configure_rich_logging--source--__codelineno-0-171" name="pyclifer.configure_rich_logging--source--__codelineno-0-171"></a>
 <a id="pyclifer.configure_rich_logging--source--__codelineno-0-172" name="pyclifer.configure_rich_logging--source--__codelineno-0-172"></a>        <span class="n">_preconfigure_click_extra_logger</span><span class="p">(</span><span class="n">shared_handler</span><span class="p">)</span>
 <a id="pyclifer.configure_rich_logging--source--__codelineno-0-173" name="pyclifer.configure_rich_logging--source--__codelineno-0-173"></a>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-174" name="pyclifer.configure_rich_logging--source--__codelineno-0-174"></a>        <span class="n">basicConfig</span><span class="p">(</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-175" name="pyclifer.configure_rich_logging--source--__codelineno-0-175"></a>            <span class="n">stream_handler_class</span><span class="o">=</span><span class="n">RichExtraStreamHandler</span><span class="p">,</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-176" name="pyclifer.configure_rich_logging--source--__codelineno-0-176"></a>            <span class="n">formatter_class</span><span class="o">=</span><span class="n">RichExtraFormatter</span><span class="p">,</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-177" name="pyclifer.configure_rich_logging--source--__codelineno-0-177"></a>            <span class="n">force</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-178" name="pyclifer.configure_rich_logging--source--__codelineno-0-178"></a>        <span class="p">)</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-179" name="pyclifer.configure_rich_logging--source--__codelineno-0-179"></a>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-180" name="pyclifer.configure_rich_logging--source--__codelineno-0-180"></a>        <span class="c1"># Replace the generic handler added by basicConfig with our configured shared instance</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-181" name="pyclifer.configure_rich_logging--source--__codelineno-0-181"></a>        <span class="n">root_logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">()</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-182" name="pyclifer.configure_rich_logging--source--__codelineno-0-182"></a>        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">root_logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">):</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-183" name="pyclifer.configure_rich_logging--source--__codelineno-0-183"></a>            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="ow">is</span> <span class="n">RichExtraStreamHandler</span> <span class="ow">and</span> <span class="n">h</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">shared_handler</span><span class="p">:</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-184" name="pyclifer.configure_rich_logging--source--__codelineno-0-184"></a>                <span class="n">root_logger</span><span class="o">.</span><span class="n">removeHandler</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-185" name="pyclifer.configure_rich_logging--source--__codelineno-0-185"></a>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-186" name="pyclifer.configure_rich_logging--source--__codelineno-0-186"></a>        <span class="k">if</span> <span class="n">shared_handler</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">root_logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">:</span>  <span class="c1"># pragma: no branch</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-187" name="pyclifer.configure_rich_logging--source--__codelineno-0-187"></a>            <span class="n">root_logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">shared_handler</span><span class="p">)</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-188" name="pyclifer.configure_rich_logging--source--__codelineno-0-188"></a>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-189" name="pyclifer.configure_rich_logging--source--__codelineno-0-189"></a>        <span class="c1"># Restore the saved handlers</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-190" name="pyclifer.configure_rich_logging--source--__codelineno-0-190"></a>        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">kept_handlers</span><span class="p">:</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-191" name="pyclifer.configure_rich_logging--source--__codelineno-0-191"></a>            <span class="k">if</span> <span class="n">h</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">root_logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">:</span>  <span class="c1"># pragma: no branch</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-192" name="pyclifer.configure_rich_logging--source--__codelineno-0-192"></a>                <span class="n">root_logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-193" name="pyclifer.configure_rich_logging--source--__codelineno-0-193"></a>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-194" name="pyclifer.configure_rich_logging--source--__codelineno-0-194"></a>    <span class="k">else</span><span class="p">:</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-195" name="pyclifer.configure_rich_logging--source--__codelineno-0-195"></a>        <span class="n">_configure_plain_logging</span><span class="p">(</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-196" name="pyclifer.configure_rich_logging--source--__codelineno-0-196"></a>            <span class="n">enable_secrets_filter</span><span class="p">,</span> <span class="n">sensitive_fields</span><span class="p">,</span> <span class="n">mask_free_text</span><span class="p">,</span> <span class="n">replace_root_handlers</span>
-<a id="pyclifer.configure_rich_logging--source--__codelineno-0-197" name="pyclifer.configure_rich_logging--source--__codelineno-0-197"></a>        <span class="p">)</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-174" name="pyclifer.configure_rich_logging--source--__codelineno-0-174"></a>        <span class="c1"># The handler goes through click-extra's basicConfig, which remembers what it</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-175" name="pyclifer.configure_rich_logging--source--__codelineno-0-175"></a>        <span class="c1"># installed. Added by hand, it would not count as a configured console, and each run</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-176" name="pyclifer.configure_rich_logging--source--__codelineno-0-176"></a>        <span class="c1"># would lend the root logger a second handler that prints every record again.</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-177" name="pyclifer.configure_rich_logging--source--__codelineno-0-177"></a>        <span class="n">basicConfig</span><span class="p">(</span><span class="n">handlers</span><span class="o">=</span><span class="p">[</span><span class="n">shared_handler</span><span class="p">],</span> <span class="n">force</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-178" name="pyclifer.configure_rich_logging--source--__codelineno-0-178"></a>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-179" name="pyclifer.configure_rich_logging--source--__codelineno-0-179"></a>        <span class="c1"># Restore the saved handlers</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-180" name="pyclifer.configure_rich_logging--source--__codelineno-0-180"></a>        <span class="n">root_logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">()</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-181" name="pyclifer.configure_rich_logging--source--__codelineno-0-181"></a>        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">kept_handlers</span><span class="p">:</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-182" name="pyclifer.configure_rich_logging--source--__codelineno-0-182"></a>            <span class="k">if</span> <span class="n">h</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">root_logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">:</span>  <span class="c1"># pragma: no branch</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-183" name="pyclifer.configure_rich_logging--source--__codelineno-0-183"></a>                <span class="n">root_logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-184" name="pyclifer.configure_rich_logging--source--__codelineno-0-184"></a>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-185" name="pyclifer.configure_rich_logging--source--__codelineno-0-185"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-186" name="pyclifer.configure_rich_logging--source--__codelineno-0-186"></a>        <span class="n">_configure_plain_logging</span><span class="p">(</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-187" name="pyclifer.configure_rich_logging--source--__codelineno-0-187"></a>            <span class="n">enable_secrets_filter</span><span class="p">,</span> <span class="n">sensitive_fields</span><span class="p">,</span> <span class="n">mask_free_text</span><span class="p">,</span> <span class="n">replace_root_handlers</span>
+<a id="pyclifer.configure_rich_logging--source--__codelineno-0-188" name="pyclifer.configure_rich_logging--source--__codelineno-0-188"></a>        <span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4688,7 +4670,7 @@ Automatically includes SecretsMasker for sensitive data protection.</p>
       <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
     
     
-      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

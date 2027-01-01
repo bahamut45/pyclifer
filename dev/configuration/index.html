@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/favicon-96x96.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -858,6 +858,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#files-that-cannot-be-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files That Cannot Be Used
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Files That Cannot Be Used">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#nothing-to-load-from-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nothing to Load from --config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wrong-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wrong Shape
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hidden-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hidden Files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ignored-without-a-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ignored Without a Message
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configuration-in-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -962,6 +1023,17 @@
     <span class="md-ellipsis">
       
         See Also
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#click-extra-9-and-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        click-extra 9 and 10
       
     </span>
   </a>
@@ -2081,6 +2153,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#files-that-cannot-be-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files That Cannot Be Used
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Files That Cannot Be Used">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#nothing-to-load-from-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nothing to Load from --config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wrong-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wrong Shape
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hidden-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hidden Files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ignored-without-a-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ignored Without a Message
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configuration-in-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2191,6 +2324,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#click-extra-9-and-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        click-extra 9 and 10
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2217,7 +2361,7 @@ click-extra's configuration support with multi-location search and Linux system 
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>The configuration system supports:</p>
 <ul>
-<li><strong>Multiple file formats</strong>: TOML, YAML, JSON</li>
+<li><strong>Multiple file formats</strong>: TOML, YAML, JSON, JSONC</li>
 <li><strong>Multiple search locations</strong>: System-wide and user-specific directories</li>
 <li><strong>Environment variable integration</strong>: Automatic mapping with configurable prefixes</li>
 <li><strong>Glob pattern support</strong>: Wildcard matching for configuration files</li>
@@ -2240,18 +2384,24 @@ This allows system administrators to set default configurations for all users.</
 <li><strong>TOML</strong> (recommended): <code>config.toml</code></li>
 <li><strong>YAML</strong>: <code>config.yaml</code> or <code>config.yml</code></li>
 <li><strong>JSON</strong>: <code>config.json</code></li>
+<li><strong>JSONC</strong>: <code>config.jsonc</code>, JSON with comments and trailing commas</li>
 </ul>
 <h3 id="4-glob-pattern-support">4. Glob Pattern Support<a class="headerlink" href="#4-glob-pattern-support" title="Permanent link">&para;</a></h3>
 <p>Use wildcard patterns to specify configuration files:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>myapp<span class="w"> </span>--config<span class="w"> </span><span class="s2">"/etc/myapp/*.toml"</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>myapp<span class="w"> </span>--config<span class="w"> </span><span class="s2">"~/.config/myapp/dev-*.yaml"</span>
 </code></pre></div>
+<p>Give <code>--config</code> a file or a pattern, not a directory: whether a directory is accepted depends on
+the installed click-extra version. When a pattern matches several files, only one is applied, the
+first in alphabetical order. pyclifer does not change that choice, which is click-extra's.</p>
+<p>Paths joined with <code>|</code> are one search, not a priority list. With full paths, the file applied may not
+be the first one written, so give a single file when it matters which one is applied.</p>
 <h2 id="configuration-search-order">Configuration Search Order<a class="headerlink" href="#configuration-search-order" title="Permanent link">&para;</a></h2>
 <p>Without <code>--config</code>, pyclifer reads every file it finds and merges them. From the lowest to the
 highest priority:</p>
 <ol>
-<li><strong>System-wide</strong> (Linux only): <code>/etc/&lt;cli_name&gt;/*.{toml,yaml,json}</code></li>
-<li><strong>User-specific</strong>: <code>~/.config/&lt;cli_name&gt;/*.{toml,yaml,json}</code></li>
+<li><strong>System-wide</strong> (Linux only): <code>/etc/&lt;cli_name&gt;/*.{toml,yaml,yml,json,jsonc,ini,xml,plist,sqlite,sqlite3,conf}</code></li>
+<li><strong>User-specific</strong>: <code>~/.config/&lt;cli_name&gt;/*.{toml,yaml,yml,json,jsonc,ini,xml,plist,sqlite,sqlite3,conf}</code></li>
 </ol>
 <p>Files found later override values from earlier files, so users can override system defaults.
 Within one directory, files are read in alphabetical order, so <code>production.toml</code> overrides
@@ -2314,10 +2464,14 @@ define it.</p>
 options. The structure mirrors your command hierarchy — you don't manually create arbitrary sections.</p>
 <h3 id="how-it-works">How It Works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Top-level options go at the root level</li>
+<li>Everything goes under a top section named after the application</li>
+<li>Options of the main group go directly in that section</li>
 <li>Command-specific options go under the command name</li>
 <li>Sub-commands create nested sections</li>
 </ul>
+<p>The name of the top section is the <code>name</code> given to <code>@app_group</code>, or the name of the decorated function.
+The folder searched is named after the command the user types. Give both the same name to avoid
+surprises.</p>
 <h3 id="example-cli-structure">Example CLI Structure<a class="headerlink" href="#example-cli-structure" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="n">option</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
@@ -2379,11 +2533,11 @@ options. The structure mirrors your command hierarchy — you don't manually cre
 </code></pre></div>
 <h3 id="key-configuration-rules">Key Configuration Rules<a class="headerlink" href="#key-configuration-rules" title="Permanent link">&para;</a></h3>
 <ol>
-<li><strong>Command names become section names</strong>: <code>@cli.command()</code> functions create configuration sections</li>
-<li><strong>Option names map directly</strong>: <code>--database-url</code> becomes <code>database-url</code> in config</li>
-<li><strong>Nested commands create nested sections</strong>: Sub-groups create deeper nesting</li>
-<li><strong>Global options go at root</strong>: Options on the main group go at the top level</li>
-<li><strong>No arbitrary sections</strong>: Only command names are valid top-level sections</li>
+<li><strong>The application is the top section</strong>: anything written outside <code>[myapp]</code> is ignored</li>
+<li><strong>Command names become section names</strong>: <code>connect</code> is configured in <code>[myapp.connect]</code></li>
+<li><strong>Option names map directly</strong>: <code>--database-url</code> is written <code>database-url</code> or <code>database_url</code></li>
+<li><strong>Nested commands create nested sections</strong>: a sub-group adds one level</li>
+<li><strong>Main group options sit in the top section</strong>: <code>output-format = "json"</code> under <code>[myapp]</code></li>
 </ol>
 <h3 id="common-mistakes">Common Mistakes<a class="headerlink" href="#common-mistakes" title="Permanent link">&para;</a></h3>
 <p>❌ <strong>Wrong — arbitrary sections:</strong></p>
@@ -2399,7 +2553,7 @@ options. The structure mirrors your command hierarchy — you don't manually cre
 <h3 id="system-configuration-linux">System Configuration (Linux)<a class="headerlink" href="#system-configuration-linux" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>sudo<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/etc/myapp
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/myapp/config.toml<span class="w"> </span><span class="s">&lt;&lt; EOF</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="s">[connect]</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="s">[myapp.connect]</span>
 <a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="s">database-url = "postgres://prod-server/myapp"</span>
 <a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="s">timeout = 60</span>
 <a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="s">EOF</span>
@@ -2409,7 +2563,7 @@ options. The structure mirrors your command hierarchy — you don't manually cre
 <h3 id="user-configuration">User Configuration<a class="headerlink" href="#user-configuration" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>~/.config/myapp
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>cat<span class="w"> </span>&gt;<span class="w"> </span>~/.config/myapp/config.toml<span class="w"> </span><span class="s">&lt;&lt; EOF</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="s">[connect]</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="s">[myapp.connect]</span>
 <a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="s">database-url = "postgres://localhost/myapp_dev"</span>
 <a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="s">timeout = 10</span>
 <a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="s">EOF</span>
@@ -2421,40 +2575,245 @@ options. The structure mirrors your command hierarchy — you don't manually cre
 <h3 id="explicit-configuration-file">Explicit Configuration File<a class="headerlink" href="#explicit-configuration-file" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>myapp<span class="w"> </span>--config<span class="w"> </span>/path/to/custom-config.toml<span class="w"> </span>connect
 </code></pre></div>
-<h2 id="configuration-in-code">Configuration in Code<a class="headerlink" href="#configuration-in-code" title="Permanent link">&para;</a></h2>
-<h3 id="automatic-configuration-option">Automatic Configuration Option<a class="headerlink" href="#automatic-configuration-option" title="Permanent link">&para;</a></h3>
-<p><code>@app_group</code> adds the configuration option automatically:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">add_config_option</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># default</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="w">    </span><span class="sd">"""My CLI with automatic config option."""</span>
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>    <span class="k">pass</span>
+<h2 id="files-that-cannot-be-used">Files That Cannot Be Used<a class="headerlink" href="#files-that-cannot-be-used" title="Permanent link">&para;</a></h2>
+<p>A configuration file that cannot be read or parsed stops the command. The message names the file and the cause:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>Cannot read the configuration file /home/alice/.config/myapp/config.toml: not valid UTF-8.
 </code></pre></div>
-<h3 id="disabling-automatic-configuration">Disabling Automatic Configuration<a class="headerlink" href="#disabling-automatic-configuration" title="Permanent link">&para;</a></h3>
+<p>This covers:</p>
+<ul>
+<li>a file that is not UTF-8, for the text formats;</li>
+<li>a file the user has no permission to read;</li>
+<li>a malformed file, which no format matching its name can read, including one whose root is not a
+  table: <code>not a valid TOML configuration</code>.</li>
+</ul>
+<p>An empty file, or one holding comments only, is not an error. A <code>.conf</code> file is read as a list of
+command line options, which accepts about any text: one written for another program is not reported.</p>
+<p>With <code>--output-format json</code> or <code>yaml</code>, the message is also in the answer on stdout, wherever the
+option is written on the command line. <code>--help</code> and <code>--version</code> keep working, even after a <code>--config</code>
+naming a file that cannot be used: the problem is then a warning.</p>
+<p>The exit code tells a script what to fix. It is also the <code>error_code</code> of the structured answer:</p>
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Exit code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>not UTF-8, or malformed</td>
+<td><code>ExitCode.INVALID_INPUT</code> (5)</td>
+</tr>
+<tr>
+<td>no permission to read</td>
+<td><code>ExitCode.PERMISSION_DENIED</code> (4)</td>
+</tr>
+<tr>
+<td>any other read error</td>
+<td><code>ExitCode.ERROR</code> (1)</td>
+</tr>
+</tbody>
+</table>
+<p>On a bare call (<code>myapp</code> alone) the help is printed, then the message, and the exit code is 2 whatever
+the cause.</p>
+<p>An application may prefer to go on without a file it found on its own:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span>
 <a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
 <a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">add_config_option</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">config_errors</span><span class="o">=</span><span class="s2">"warn"</span><span class="p">)</span>
 <a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">    </span><span class="sd">"""My CLI without config option."""</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">    </span><span class="sd">"""My CLI that skips the configuration files it cannot use."""</span>
 <a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    <span class="k">pass</span>
 </code></pre></div>
+<table>
+<thead>
+<tr>
+<th><code>config_errors</code></th>
+<th>A file found on its own</th>
+<th>A file named with <code>--config</code> or its environment variable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"error"</code>, the default</td>
+<td>the command stops</td>
+<td>the command stops</td>
+</tr>
+<tr>
+<td><code>"warn"</code></td>
+<td>a warning on stderr, and the other files are applied</td>
+<td>the command stops</td>
+</tr>
+</tbody>
+</table>
+<p>A pattern or a folder given to <code>--config</code> asks for the first usable file, whatever <code>config_errors</code> says:
+a file that cannot be used is left out with a warning, and the next one is applied. The command stops
+when none can be used.</p>
+<p>The warning is a log record, so <code>--verbosity ERROR</code> hides it. Any other value of <code>config_errors</code> raises
+<code>ValueError</code>.</p>
+<h3 id="nothing-to-load-from-config">Nothing to Load from <code>--config</code><a class="headerlink" href="#nothing-to-load-from-config" title="Permanent link">&para;</a></h3>
+<p>A value given to <code>--config</code>, or to its environment variable, must lead to a configuration:</p>
+<table>
+<thead>
+<tr>
+<th>The value leads to</th>
+<th>Message</th>
+<th>Exit code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no file, or a URL answering "not found"</td>
+<td><code>No configuration file found at &lt;value&gt;.</code></td>
+<td><code>ExitCode.NOT_FOUND</code> (3)</td>
+</tr>
+<tr>
+<td>only files whose name matches no format</td>
+<td><code>&lt;file&gt;: no format matches its name.</code></td>
+<td><code>ExitCode.INVALID_INPUT</code> (5)</td>
+</tr>
+<tr>
+<td>a file holding comments only</td>
+<td><code>&lt;file&gt; parses as TOML but holds no configuration.</code></td>
+<td><code>ExitCode.INVALID_INPUT</code> (5)</td>
+</tr>
+<tr>
+<td>a URL whose content no format can read</td>
+<td><code>No configuration can be read from &lt;url&gt;.</code></td>
+<td><code>ExitCode.INVALID_INPUT</code> (5)</td>
+</tr>
+<tr>
+<td>a URL that cannot be reached</td>
+<td><code>Cannot read the configuration file &lt;url&gt;: Connection refused.</code></td>
+<td><code>ExitCode.ERROR</code> (1)</td>
+</tr>
+</tbody>
+</table>
+<p>An empty file, such as <code>/dev/null</code>, is accepted: the application runs on its defaults.</p>
+<h3 id="wrong-shape">Wrong Shape<a class="headerlink" href="#wrong-shape" title="Permanent link">&para;</a></h3>
+<p>A file can be valid and still not fit the application. These shapes are checked, in the section of the
+application, with keys written as tables or with dots (<code>"show.tag"</code>):</p>
+<table>
+<thead>
+<tr>
+<th>The key names</th>
+<th>It must hold</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the application, a group or a command</td>
+<td>a table</td>
+<td><code>expects a table</code></td>
+</tr>
+<tr>
+<td>an option with <code>multiple=True</code></td>
+<td>a list</td>
+<td><code>expects a list</code></td>
+</tr>
+<tr>
+<td>an option with <code>nargs=2</code></td>
+<td>a list of 2 values, or a text that click splits into 2, such as <code>"a b"</code></td>
+<td><code>expects a list of 2 values</code></td>
+</tr>
+<tr>
+<td>an option with both</td>
+<td>a list of lists of 2 values</td>
+<td><code>expects a list of lists of 2 values</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>Cannot read the configuration file /home/alice/.config/myapp/config.toml: myapp.deploy.tag expects a list.
+</code></pre></div>
+<p>The exit code is <code>ExitCode.INVALID_INPUT</code> (5). <code>config_strict</code> says which commands are concerned:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">config_strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">    </span><span class="sd">"""My CLI that refuses a file with anything misshapen."""</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    <span class="k">pass</span>
+</code></pre></div>
+<p>With <code>tag = "solo"</code> in the section of <code>deploy</code>:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>config_strict=False</code>, the default</th>
+<th><code>config_strict=True</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config_errors="error"</code></td>
+<td><code>deploy</code> stops, the other commands run</td>
+<td>every command stops</td>
+</tr>
+<tr>
+<td><code>config_errors="warn"</code></td>
+<td><code>deploy</code> warns and runs without this value</td>
+<td>the whole file is left out, with a warning</td>
+</tr>
+</tbody>
+</table>
+<p>By default the error appears only when the value is needed: not for another command, not for <code>--help</code>,
+and not when the option is given on the command line or by its environment variable.</p>
+<p>An empty section holds no setting and is ignored. Keys the application does not know are not checked:
+<code>config_strict</code> is not the option of the same name that <code>click_extra</code> commands take.</p>
+<h3 id="hidden-files">Hidden Files<a class="headerlink" href="#hidden-files" title="Permanent link">&para;</a></h3>
+<p>A file whose name starts with a dot, such as <code>.local.toml</code>, is never read: none of the file patterns
+match it. pyclifer reports no error about it, even when it is unreadable, like the <code>._config.toml</code> that
+macOS leaves beside a copied file. <code>--verbosity DEBUG</code> logs each file ignored this way. Naming a hidden
+file with <code>--config</code> is refused, as no format matches its name, unless the application declares
+<code>file_format_patterns</code> that match it.</p>
+<h3 id="ignored-without-a-message">Ignored Without a Message<a class="headerlink" href="#ignored-without-a-message" title="Permanent link">&para;</a></h3>
+<p>These change nothing and are not reported:</p>
+<ul>
+<li>a file found in a configuration folder whose extension is not in the
+  <a href="#configuration-search-order">search patterns</a>;</li>
+<li>an empty file, or one holding comments only;</li>
+<li>a section or a key written outside the section of the application;</li>
+<li>a key or a section the application does not know, such as a misspelled option;</li>
+<li>an empty section.</li>
+</ul>
+<p>When a setting has no effect, check these first.</p>
+<h2 id="configuration-in-code">Configuration in Code<a class="headerlink" href="#configuration-in-code" title="Permanent link">&para;</a></h2>
+<h3 id="automatic-configuration-option">Automatic Configuration Option<a class="headerlink" href="#automatic-configuration-option" title="Permanent link">&para;</a></h3>
+<p><code>@app_group</code> adds the configuration option automatically:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">add_config_option</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># default</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w">    </span><span class="sd">"""My CLI with automatic config option."""</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>    <span class="k">pass</span>
+</code></pre></div>
+<h3 id="disabling-automatic-configuration">Disabling Automatic Configuration<a class="headerlink" href="#disabling-automatic-configuration" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">add_config_option</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">    </span><span class="sd">"""My CLI without config option."""</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>    <span class="k">pass</span>
+</code></pre></div>
 <h3 id="custom-configuration-option">Custom Configuration Option<a class="headerlink" href="#custom-configuration-option" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">click_extra</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span><span class="p">,</span> <span class="n">CustomConfigOption</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="nd">@click_extra</span><span class="o">.</span><span class="n">option</span><span class="p">(</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>    <span class="s2">"--config"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    <span class="bp">cls</span><span class="o">=</span><span class="n">CustomConfigOption</span><span class="p">,</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>    <span class="n">help</span><span class="o">=</span><span class="s2">"Custom configuration file location"</span>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="p">)</span>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">add_config_option</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
-<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">    </span><span class="sd">"""My CLI with a custom config option."""</span>
-<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a>    <span class="k">pass</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">click_extra</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyclifer</span><span class="w"> </span><span class="kn">import</span> <span class="n">app_group</span><span class="p">,</span> <span class="n">CustomConfigOption</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="nd">@click_extra</span><span class="o">.</span><span class="n">option</span><span class="p">(</span>
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>    <span class="s2">"--config"</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span>
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>    <span class="bp">cls</span><span class="o">=</span><span class="n">CustomConfigOption</span><span class="p">,</span>
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>    <span class="n">help</span><span class="o">=</span><span class="s2">"Custom configuration file location"</span><span class="p">,</span>
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>    <span class="n">config_errors</span><span class="o">=</span><span class="s2">"warn"</span><span class="p">,</span>  <span class="c1"># optional, "error" by default</span>
+<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a>    <span class="n">config_strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="c1"># optional, False by default</span>
+<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="p">)</span>
+<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="nd">@app_group</span><span class="p">(</span><span class="n">add_config_option</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="k">def</span><span class="w"> </span><span class="nf">cli</span><span class="p">():</span>
+<a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="w">    </span><span class="sd">"""My CLI with a custom config option."""</span>
+<a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a>    <span class="k">pass</span>
 </code></pre></div>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <h3 id="configuration-not-found">Configuration Not Found<a class="headerlink" href="#configuration-not-found" title="Permanent link">&para;</a></h3>
@@ -2467,21 +2826,63 @@ options. The structure mirrors your command hierarchy — you don't manually cre
 </ol>
 <h3 id="multiple-configuration-files">Multiple Configuration Files<a class="headerlink" href="#multiple-configuration-files" title="Permanent link">&para;</a></h3>
 <p>Files are merged in order — later files override earlier ones:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>/etc/myapp/base.toml
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>/etc/myapp/production.toml
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>~/.config/myapp/personal.toml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>/etc/myapp/base.toml
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>/etc/myapp/production.toml
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>~/.config/myapp/personal.toml
 </code></pre></div>
 <h3 id="environment-variable-conflicts">Environment Variable Conflicts<a class="headerlink" href="#environment-variable-conflicts" title="Permanent link">&para;</a></h3>
 <p>Environment variables take precedence over configuration files:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1"># Config file has timeout = 30, but:</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MYAPP_TIMEOUT</span><span class="o">=</span><span class="s2">"60"</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>myapp<span class="w"> </span>connect<span class="w">  </span><span class="c1"># Uses timeout=60</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># Config file has timeout = 30, but:</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MYAPP_TIMEOUT</span><span class="o">=</span><span class="s2">"60"</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>myapp<span class="w"> </span>connect<span class="w">  </span><span class="c1"># Uses timeout=60</span>
 </code></pre></div>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../getting-started/">Getting Started</a></li>
 <li><a href="../examples/">Examples</a></li>
 </ul>
+<h2 id="click-extra-9-and-10">click-extra 9 and 10<a class="headerlink" href="#click-extra-9-and-10" title="Permanent link">&para;</a></h2>
+<p>Python 3.10 stays on click-extra 9.5.1. On Python 3.11 and later, a fresh install gets
+click-extra 10. The differences measured between the two:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>click-extra 9</th>
+<th>click-extra 10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>XML file with a single element for a <code>multiple</code> option</td>
+<td><code>Value must be an iterable.</code></td>
+<td>a list of one value</td>
+</tr>
+<tr>
+<td>list written in an INI file</td>
+<td><code>Value must be an iterable.</code></td>
+<td>read as a list</td>
+</tr>
+<tr>
+<td><code>--config</code> given a directory that holds configuration files</td>
+<td>refused</td>
+<td>the first file is applied</td>
+</tr>
+<tr>
+<td>command name colour in plain help</td>
+<td>bright white</td>
+<td>terminal default</td>
+</tr>
+<tr>
+<td><code>{env_info}</code> in a <code>version_option</code> message</td>
+<td>prints a dictionary</td>
+<td><code>AttributeError</code></td>
+</tr>
+</tbody>
+</table>
+<p>Write configuration files in TOML, encoded in UTF-8, to get the same values on both.</p>
+<p>An application that uses <code>click_extra</code> directly should read its changelog. To stay on click-extra 9
+on Python 3.11 and later, add <code>click-extra&lt;10</code> to the dependencies of your application.</p>
 
 
 
@@ -2596,7 +2997,7 @@ options. The structure mirrors your command hierarchy — you don't manually cre
       <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
