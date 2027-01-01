@@ -98,6 +98,27 @@ class _ExceptionRenderer(BaseRenderer):
 
     fields = ["available_keys"]
 
+    def _serialize_result(self, r: OperationResult, fields: list[str]) -> dict:
+        """Keep the available keys of a failed row, which BaseRenderer writes as null."""
+        row = super()._serialize_result(r, fields)
+        if isinstance(r.data, dict) and "available_keys" in r.data:
+            row["available_keys"] = r.data["available_keys"]
+        return row
+
+    def serialize(self, response: Response) -> dict:
+        """Serialize the error, with the error type of a usage error.
+
+        Args:
+            response: The error response.
+
+        Returns:
+            Dict suitable for JSON/YAML output.
+        """
+        serialized = super().serialize(response)
+        if "error_type" in response.data:
+            serialized["data"]["error_type"] = response.data["error_type"]
+        return serialized
+
     def table(self, response: Response) -> Any:
         """Build an ExceptionTable from the first result's error data."""
         # Lazy import — tables.py would create a circular import at module level
@@ -272,8 +293,8 @@ class OutputFormatMixin:
         """Resolve a dotted filter path in a serialized response, or exit with an error.
 
         Traverses data["data"] first (the structured payload), then falls back
-        to the top-level dict. On failure, prints an error Response and raises
-        SystemExit(2).
+        to the top-level dict. On failure, prints an error Response holding the keys of the
+        last valid node and raises SystemExit(2).
 
         Args:
             serialized: Serialized response dict.
@@ -295,20 +316,37 @@ class OutputFormatMixin:
         if found:
             return value
 
-        available_keys = sorted(sub.keys() if isinstance(sub, dict) else serialized.keys())
+        available_keys = self._available_keys(serialized, filter_path)
         message = f"filter path '{filter_path}' not found in response."
         err_result = OperationResult(
             success=False,
             item="output-filter",
             message=message,
-            error_code=ExitCode.INVALID_INPUT,
+            error_code=ExitCode.USAGE_ERROR,
             data={"available_keys": available_keys},
         )
         error_response = Response.from_results(
             [err_result], message=message, renderer=_ExceptionRenderer()
         )
+        error_response.data["error_type"] = "usage_error"
         self.print_result_based_on_format(error_response)
-        raise SystemExit(2)
+        raise SystemExit(ExitCode.USAGE_ERROR)
+
+    def _available_keys(self, serialized: dict, filter_path: str) -> list[str]:
+        """Return the keys of the last node filter_path reaches, none for a list or a value."""
+        data = serialized.get("data")
+        roots = [data, serialized] if isinstance(data, dict) else [serialized]
+        segments = filter_path.split(".")
+        for depth in range(len(segments) - 1, 0, -1):
+            prefix = ".".join(segments[:depth])
+            for root in roots:
+                node, found = self._resolve_filter_path(root, prefix)
+                if not found:
+                    continue
+                if not isinstance(node, (dict, list, tuple)):
+                    node = _FallbackEncoder().default(node)
+                return sorted(map(str, node)) if isinstance(node, dict) else []
+        return sorted(map(str, roots[0]))
 
     def _print_raw_dict(self, data: dict, filter_key: str | None) -> None:
         """Write a serialized dict as compact JSON, or an extracted value, as jq -r does.
