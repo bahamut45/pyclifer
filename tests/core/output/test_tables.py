@@ -1,10 +1,18 @@
 """Unit tests for the tables module in the output package."""
 
 import datetime
+import decimal
+import enum
 import inspect
+import pathlib
+import uuid
+from typing import Any
 
 import pytest
+from rich.console import Console
+from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 import pyclifer.core.output.tables as tables_module
 from pyclifer.core.output.tables import (
@@ -225,3 +233,134 @@ class TestExceptionTable:
         assert columns[0] == "ValueError"
         assert columns[1] == "N/A"
         assert columns[2] == "N/A"
+
+
+class Color(enum.Enum):
+    """A plain enum, which Rich cannot display."""
+
+    RED = "r"
+
+
+class Serializable:
+    """An object that says what it serializes to."""
+
+    def to_dict(self) -> dict:
+        """Return the content of the object."""
+        return {"id": 1}
+
+
+class Named:
+    """An object that says how it reads."""
+
+    def __str__(self) -> str:
+        """Return the readable form."""
+        return "Named(a)"
+
+
+class Plain:
+    """An ordinary object, without a __str__ of its own."""
+
+
+def screen(table: CliTable) -> str:
+    """Return what the console shows for a table, without colours."""
+    console = Console(width=300, color_system=None, force_terminal=False)
+    with console.capture() as capture:
+        console.print(table)
+    return capture.get()
+
+
+def cell(value: Any, field: str = "v", table_class: type[CliTable] = CliTable) -> str:
+    """Return the text of the only cell of a one-column table holding value."""
+    row = {field: value} if "." not in field else {field.split(".")[0]: value}
+    lines = screen(table_class({field: CliTableColumn(header="H")}, [row])).splitlines()
+    # Located from the header separator: a title left by another table moves the line numbers.
+    separator = next(index for index, line in enumerate(lines) if line.startswith("├"))
+    return lines[separator + 1].strip("│").strip()
+
+
+def _circular_list() -> list:
+    """Return a list that holds itself, which JSON cannot write."""
+    values: list = []
+    values.append(values)
+    return values
+
+
+class TestCellValues:
+    """Every value has a representation in a cell."""
+
+    @pytest.mark.parametrize(
+        ("value", "shown"),
+        [
+            (1.5, "1.5"),
+            (float("nan"), "nan"),
+            (decimal.Decimal("1.10"), "1.10"),
+            (uuid.UUID(int=1), "00000000-0000-0000-0000-000000000001"),
+            (pathlib.PurePosixPath("/a"), "/a"),
+            (b"ab", "b'ab'"),
+            ({1}, "{1}"),
+            ({"a": 1}, '{"a": 1}'),
+            ({}, "{}"),
+            (["é", "b"], '["é", "b"]'),
+            ([], "[]"),
+            ((1, 2), "[1, 2]"),
+            (Color.RED, "r"),
+            ([Color.RED, None, True], '["r", null, true]'),
+            (Serializable(), '{"id": 1}'),
+            ([Serializable()], '[{"id": 1}]'),
+            (Named(), "Named(a)"),
+            ([Named()], '["Named(a)"]'),
+            ([datetime.date(2024, 6, 1)], '["2024-06-01"]'),
+            ({(1, 2): 3}, "{(1, 2): 3}"),
+            (_circular_list(), "[[...]]"),
+        ],
+    )
+    def test_value_rich_cannot_display(self, value: Any, shown: str) -> None:
+        assert cell(value) == shown
+
+    @pytest.mark.parametrize(
+        ("value", "shown"),
+        [
+            ([True, False], "[true, false]"),
+            ([None], "[null]"),
+            ({"mac": "aa:ab:cd"}, '{"mac": "aa:ab:cd"}'),
+        ],
+    )
+    def test_content_is_not_read_as_markup_or_emoji(self, value: Any, shown: str) -> None:
+        assert cell(value) == shown
+
+    @pytest.mark.parametrize("value", [Plain(), [Plain()], {"plain": Plain()}])
+    def test_ordinary_object_is_written_with_str(self, value: Any) -> None:
+        assert "Plain object at" in cell(value)
+
+    @pytest.mark.parametrize(("value", "shown"), [(Text("[x]"), "[x]"), ("[b]bold[/b]", "bold")])
+    def test_what_rich_displays_is_left_to_rich(self, value: Any, shown: str) -> None:
+        assert cell(value) == shown
+
+    def test_rich_renderable_is_rendered(self) -> None:
+        table = CliTable({"v": CliTableColumn(header="H")}, [{"v": Panel("inside")}])
+
+        assert "inside" in screen(table)
+
+    @pytest.mark.parametrize(
+        ("items", "shown"),
+        [
+            ([{"t": 1.5}, {"t": 2.5}], "1.5,2.5"),
+            ([{"t": [1]}, {"t": "b"}], "[1],b"),
+            ([{"t": Text("[x]")}, {"t": "[b]y[/b]"}], "[x],y"),
+        ],
+    )
+    def test_values_of_a_relation(self, items: list[dict], shown: str) -> None:
+        assert cell(items, field="r.t") == shown
+
+    def test_subclass_still_receives_the_value_to_format(self) -> None:
+        class Money(CliTable):
+            """A table that writes floats as amounts."""
+
+            def __rich_field__(self, field: Any) -> str | Any:
+                """Format floats, leave the rest to CliTable."""
+                value = super().__rich_field__(field)
+                return f"{value:.2f} EUR" if isinstance(value, float) else value
+
+        assert cell(1.5, table_class=Money) == "1.50 EUR"
+        assert cell([{"t": 1.5}], field="r.t", table_class=Money) == "1.50 EUR"
+        assert cell({"a": 1}, table_class=Money) == '{"a": 1}'

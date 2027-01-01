@@ -212,3 +212,19 @@ class TestRowsOfAnotherShape:
 
         assert result.exit_code == 1
         assert "Response.from_stream() takes OperationResult objects, got dict" in result.stderr
+
+
+class TestValuesInCells:
+    """The default format shows any value a result holds."""
+
+    @pytest.mark.parametrize(
+        ("value", "shown"),
+        [(1.5, "1.5"), ({"a": 1}, '{"a": 1}'), (["x", "y"], '["x", "y"]')],
+    )
+    def test_table_shows_the_value(self, value: Any, shown: str):
+        results = [OperationResult.ok("a", data={"name": value})]
+
+        result = answer(rows(results, Columns))
+
+        assert result.exit_code == 0, result.stderr
+        assert shown in result.output

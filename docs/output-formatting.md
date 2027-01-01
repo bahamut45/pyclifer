@@ -754,20 +754,19 @@ also construct them directly for custom renderers:
 - **`CliTableColumn`**: Column descriptor with header, style, and justify options.
 - **`ExceptionTable`**: Specialized table for displaying formatted exception details.
 
-```python
-from pyclifer import CliTable, CliTableColumn
+### Cell values
 
-fields = {
-    "id": CliTableColumn(header="ID", justify="right"),
-    "name": CliTableColumn(header="Name"),
-    "active": CliTableColumn(header="Active"),
-}
+A cell accepts any value. Strings and Rich renderables (`Text`, `Panel`, ...) are left to Rich.
+Other values are written as follows:
 
-table = CliTable(fields=fields, rows=[
-    {"id": 1, "name": "Alice", "active": True},
-    {"id": 2, "name": "Bob", "active": False},
-])
-```
+| Value | What the cell shows |
+|-------|---------------------|
+| `bool` | A green check mark or a red cross |
+| `None` | `N/A` |
+| `datetime`, `date` | Formatted with `datetime_format` / `date_format` |
+| `list`, `tuple`, `dict`, `BaseModel` | Compact JSON, such as `["a", "b"]` |
+| `Enum` | Its value |
+| Anything else | `str(value)` |
 
 ## Paginated Commands — `pagination_options()` and `PaginatedResponse`
 
