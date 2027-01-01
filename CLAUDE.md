@@ -83,8 +83,11 @@ Specs and bugs are GitHub issues. No spec file and no progress file is kept in t
   `**In English:**` summary at the top. Error messages and code are copied verbatim. Code, comments, commit messages and
   documentation stay in English.
 - The body of a spec issue is the current spec, with one checkbox per item. Edit the body when a
-  decision or a measurement changes it, and add no comments. When the maintainer comments, put what
-  is decided into the body.
+  decision or a measurement changes it. When the maintainer comments, put what is decided into the
+  body.
+- A comment only says where the work stands. Each time work is merged into `main`, comment on the
+  issue, in French: what is implemented, what remains, and that it will be closed when the version
+  of its milestone is released. Do not close it before.
 - One milestone per release. Its description lists the issues in order, with the reason for each
   position. An issue that cannot start before another one is marked as blocked by it.
 - A bug joins the current milestone and is handled after its specs, before the release, unless the
