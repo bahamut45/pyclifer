@@ -709,22 +709,23 @@ Nothing changes for the `table`, `rich` and `raw` formats, for applications that
 
 ## BaseContext and Mixins
 
-Commands can print a `Response` manually by calling `ctx.print_result_based_on_format()`:
+Commands can print a `Response` manually by calling `ctx.print_result_based_on_format()`. It
+follows `--output-format` and `--output-filter`, as a returned `Response` does. `ctx.output_format`
+gives the active format inside the command.
 
 ```python
-import click
-from pyclifer import app_group, BaseContext, Response
+from pyclifer import app_group, BaseContext, Response, make_pass_decorator
+
+pass_cli_context = make_pass_decorator(BaseContext, ensure=True)
 
 
 @app_group()
-@click.pass_context
-def cli(ctx):
+def cli():
     """CLI with output management."""
-    pass
 
 
 @cli.command()
-@click.pass_context
+@pass_cli_context
 def get_users(ctx):
     """List users."""
     response = Response(
@@ -732,7 +733,7 @@ def get_users(ctx):
         message="Users retrieved",
         data={"results": [{"id": 1, "name": "Alice"}, {"id": 2, "name": "Bob"}]},
     )
-    ctx.obj.print_result_based_on_format(response)
+    ctx.print_result_based_on_format(response)
 ```
 
 In practice you rarely call this directly — `handle_response=True` or `@returns_response` handle

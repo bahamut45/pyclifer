@@ -772,7 +772,7 @@ def _run_and_print(f: Callable, args: tuple[Any, ...], kwargs: dict[str, Any]) -
             result = _unhandled_failure(f.__name__, e, meta, "while rendering command")
             discard_refused_output(output_ctx.console, e)
             try:
-                output_ctx.print_result_based_on_format(result)
+                output_ctx.print_result_based_on_format(result, options={})
             except (click_extra.ClickException, click_extra.Abort, ClickExit):
                 raise
             except Exception as second_error:
