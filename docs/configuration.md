@@ -297,8 +297,8 @@ The warning is a log record, so `--verbosity ERROR` hides it. Any other value of
 ### Hidden Files
 
 A file whose name starts with a dot, such as `.local.toml`, is never read: none of the file patterns
-match it. pyclifer says nothing about it, even when it is unreadable, like the `._config.toml` that
-macOS leaves beside a copied file. Naming a hidden file with `--config` answers
+match it. pyclifer reports no error about it, even when it is unreadable, like the `._config.toml` that
+macOS leaves beside a copied file. `--verbosity DEBUG` logs each file ignored this way. Naming a hidden file with `--config` answers
 `No configuration file found.`, unless the application declares `file_format_patterns` that match it.
 
 ## Configuration in Code

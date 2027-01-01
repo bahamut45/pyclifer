@@ -321,7 +321,12 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             # A URL, a stream, a folder or nothing at all: click-extra keeps its own handling.
             yield pattern
             return
-        files = [path for path in found if not self._is_never_read(path)]
+        files = []
+        for path in found:
+            if self._is_never_read(path):
+                _log.debug(f"Ignoring configuration file {path}: no format matches its name.")
+            else:
+                files.append(path)
         if not files:
             # Passing the pattern on would make click-extra 9 read the files left out here.
             return

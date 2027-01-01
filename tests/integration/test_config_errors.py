@@ -321,6 +321,14 @@ class TestHiddenFile:
         assert json.loads(stdout)["data"]["name"] == "good"
         assert stderr == ""
 
+    def test_debug_verbosity_says_it_is_ignored(self, home, config_dir, policy):
+        (config_dir / "._a.toml").write_bytes(APPLE_DOUBLE)
+
+        code, _, stderr = _run(home, ["-v", "DEBUG", "-o", "json", "show"], policy)
+
+        assert code == 0
+        assert _says(stderr, f"Ignoring configuration file {config_dir / '._a.toml'}")
+
     def test_a_folder_holding_hidden_files_only_is_left_alone(self, home, config_dir, policy):
         (config_dir / "a.toml").unlink()
         (config_dir / "._a.toml").write_bytes(APPLE_DOUBLE)
