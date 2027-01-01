@@ -110,11 +110,11 @@ Implementation process per spec item:
 # Install dev dependencies
 uv sync --extra dev,docs
 
-# Run all tests
-python -m pytest tests/ -v
+# Run all tests (in parallel by default, through pytest-xdist)
+python -m pytest tests/
 
-# Run a single test
-python -m pytest tests/core/test_decorators.py::TestReturnsResponse::test_response_is_printed -v
+# Run a single test (-n 0 skips the few seconds it takes to start the workers)
+python -m pytest tests/core/test_decorators.py::TestReturnsResponse::test_response_is_printed -v -n 0
 
 # Run tests across all supported Python versions (3.10–3.13)
 tox
@@ -255,8 +255,8 @@ framework events) and each one must appear in `scenarios.py` as `COVERED` (a tes
 `EXCLUDED` (a stated reason). Adding a `GroupConfig` field, option factory, public symbol or event without
 declaring it there fails `test_inventory.py`. `PENDING` stays empty. Measure the behaviour in a fresh
 process before writing the expectation; a defect found this way gets its own failing test and commit.
-The full suite takes about 26 s without coverage (about 48 s with the default coverage options), of
-which about 17 s is `tests/integration/`.
+The full suite takes about 40 s with the default options, which run it in parallel, and about
+2 minutes on a single core: most of it goes into the tests that start a real process.
 
 ## Versioning
 
