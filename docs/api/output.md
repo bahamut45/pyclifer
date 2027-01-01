@@ -133,7 +133,9 @@ available for direct use in error handlers.
 `--output-filter` accepts a **dotted key path** (`results.0.id`, `article.title`, `message`).
 Numeric segments are treated as list indices. Resolution: `data["data"]` first, then top-level.
 
-- **`raw`** — prints the extracted value as-is. `running`, not `"running"`. Best for scripting.
+- **`raw`** — writes a string without quotes (`running`, not `"running"`) and anything else as JSON
+  (`true`, `null`, `[1, 2]`), as `jq -r` does. Markup and emoji codes are not interpreted. Best for
+  scripting.
 - **`json`** — re-serializes the extracted value as valid JSON. Always outputs valid JSON.
 - **`yaml`** — re-serializes the extracted value as valid YAML. Always outputs valid YAML.
 
