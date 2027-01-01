@@ -406,6 +406,19 @@ class TestGeneratedCommandRuns:
 
         self._assert_runs(tmp_path / "my-app", ["demo", *groups, "list"])
 
+    def test_hyphenated_app_command_runs(self, project, tmp_path) -> None:
+        """An app named with a hyphen is found again under the same spelling."""
+        list(project.add_app("my-users"))
+        list(project.add_command("list", "my-users"))
+        list(project.add_group("api-keys", "my-users"))
+        list(project.add_command("list", "my-users.api-keys"))
+
+        root = tmp_path / "my-app"
+        self._assert_runs(root, ["my-users", "list"])
+        self._assert_runs(root, ["my-users", "api-keys", "list"])
+        interfaces = root / "src" / "my_app" / "apps" / "my_users" / "interfaces.py"
+        assert "List my users." in interfaces.read_text()
+
 
 class TestAddCommands:
     """Test suite for add_commands (multi-name variant)."""
