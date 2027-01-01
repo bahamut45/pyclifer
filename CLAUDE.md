@@ -86,8 +86,8 @@ Specs and bugs are GitHub issues. No spec file and no progress file is kept in t
   decision or a measurement changes it. When the maintainer comments, put what is decided into the
   body.
 - A comment only says where the work stands. Each time work is merged into `main`, comment on the
-  issue, in French: what is implemented, what remains, and that it will be closed when the version
-  of its milestone is released. Do not close it before.
+  issue, in French: what is implemented and what remains. An issue closes when its `Closes #<issue>`
+  commit reaches GitHub; its milestone says which version ships the change.
 - One milestone per release. Its description lists the issues in order, with the reason for each
   position. An issue that cannot start before another one is marked as blocked by it.
 - A bug joins the current milestone and is handled before the next spec starts, unless the
