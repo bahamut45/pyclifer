@@ -47,8 +47,11 @@ myapp --config "~/.config/myapp/dev-*.yaml"
 ```
 
 Give `--config` a file or a pattern, not a directory: whether a directory is accepted depends on
-the installed click-extra version. When a pattern matches several files, only the first one in
-alphabetical order is applied.
+the installed click-extra version. When a pattern matches several files, only one is applied, the
+first in alphabetical order. pyclifer does not change that choice, which is click-extra's.
+
+Paths joined with `|` are one search, not a priority list. With full paths, the file applied may not
+be the first one written, so give a single file when it matters which one is applied.
 
 ## Configuration Search Order
 
@@ -279,10 +282,14 @@ def cli():
     pass
 ```
 
-| `config_errors` | A file found on its own | A file given with `--config` or its environment variable |
+| `config_errors` | A file found on its own | A file named with `--config` or its environment variable |
 |-----------------|-------------------------|----------------------------------------------------------|
 | `"error"`, the default | the command stops | the command stops |
 | `"warn"` | a warning on stderr, and the other files are applied | the command stops |
+
+A pattern or a folder given to `--config` asks for the first usable file, whatever `config_errors` says:
+a file that cannot be read is left out with a warning, and the next one is applied. The command stops
+when none can be read.
 
 The warning is a log record, so `--verbosity ERROR` hides it. Any other value of `config_errors` raises
 `ValueError`.

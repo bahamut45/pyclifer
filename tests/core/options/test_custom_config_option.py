@@ -716,6 +716,24 @@ class TestCustomConfigOptionUnusableFile:
         assert result.exit_code == 0
         assert "name=good" in result.output
 
+    def test_pattern_given_to_the_option_takes_the_readable_file(self, tmp_path, caplog):
+        self._latin1(tmp_path / "a.toml")
+        (tmp_path / "b.toml").write_text('[cli.show]\nname = "good"\n')
+
+        result = invoke(self._make_app(), ["--config", str(tmp_path / "*.toml"), "show"])
+
+        assert result.exit_code == 0
+        assert "name=good" in result.output
+        assert any("a.toml" in record.getMessage() for record in caplog.records)
+
+    def test_pattern_with_no_readable_file_stops_the_command(self, tmp_path):
+        self._latin1(tmp_path / "a.toml")
+
+        result = invoke(self._make_app(), ["--config", str(tmp_path / "*.toml"), "show"])
+
+        assert result.exit_code == 1
+        assert "not valid UTF-8" in result.stderr
+
     def test_outside_a_command_the_setting_applies(self, tmp_path):
         self._latin1(tmp_path / "config.toml")
         option_ = CustomConfigOption(["--config"])

@@ -43,8 +43,8 @@ Key parameters:
   click-extra's own default options (`--color`, `--theme`, `--show-params`, ...) are not added. Pass
   `params=[...]` to add options of your own.
 - `config_errors` — `"error"` by default: a configuration file that cannot be read stops the command.
-  `"warn"` leaves out a file found on its own, with a warning. A file given with `--config` always stops
-  the command. It configures the option `add_config_option` adds. See
+  `"warn"` leaves out a file found on its own, with a warning. A file named with `--config` always stops
+  the command, and a pattern or a folder given to it takes the first readable file. It configures the option `add_config_option` adds. See
   [Files That Cannot Be Read](../configuration.md#files-that-cannot-be-read).
 - `force_utf8_output` — `True` by default. An application then switches stdout and stderr to UTF-8 when
   they use another encoding. `PYTHONIOENCODING`, when the user set it, always wins. Only `@app_group`
