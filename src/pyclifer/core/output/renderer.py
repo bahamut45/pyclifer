@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from rich.console import Console
@@ -71,6 +72,16 @@ class ResponseRenderer(Protocol):  # pragma: no cover
 _OUTCOME_COLUMNS = ["item", "success", "message"]
 
 
+def _payload(data: Any) -> Any:
+    """Give the data of a result as a dict when it is a model or a dataclass."""
+    if callable(getattr(data, "to_dict", None)):
+        return data.to_dict()
+    if dataclasses.is_dataclass(data) and not isinstance(data, type):
+        # Not asdict(): it copies every value, and some cannot be copied.
+        return {f.name: getattr(data, f.name) for f in dataclasses.fields(data)}
+    return data
+
+
 class _DictRow(OperationResult):
     """A plain dict row of data["results"], read as a result that carries no status."""
 
@@ -118,12 +129,21 @@ class BaseRenderer:
 
         Returns:
             Field name strings in declaration order.
+
+        Raises:
+            ValueError: When model_class is needed and has no field_names() method.
         """
         if self.fields:
             return list(self.fields)
-        if self.model_class is not None:
-            return self.model_class.field_names()
-        return []
+        if self.model_class is None:
+            return []
+        field_names = getattr(self.model_class, "field_names", None)
+        if not callable(field_names):
+            raise ValueError(
+                f"{type(self).__name__}.model_class must be a subclass of pyclifer.BaseModel, "
+                f"got {getattr(self.model_class, '__name__', self.model_class)}."
+            )
+        return field_names()
 
     def get_columns(self) -> list[str]:
         """Return a copy of the declared columns list, falling back to fields."""
@@ -134,7 +154,7 @@ class BaseRenderer:
 
         Checks result.data first (domain payload), then falls back to top-level
         OperationResult attributes (item, success, message, error_code).
-        If result.data is a BaseModel, it is serialized via to_dict() before lookup.
+        A model is read through to_dict() and a dataclass through its fields.
         A plain dict row has no attributes to fall back to.
 
         Args:
@@ -144,9 +164,7 @@ class BaseRenderer:
         Returns:
             Dict mapping each column name to its value.
         """
-        data = result.data
-        if hasattr(data, "to_dict") and callable(data.to_dict):
-            data = data.to_dict()
+        data = _payload(result.data)
         row = {}
         for col in columns:
             if isinstance(data, dict) and col in data:
@@ -174,9 +192,7 @@ class BaseRenderer:
         if isinstance(r, _DictRow):
             return {f: r.data.get(f) for f in fields}
         if r.success:
-            data = r.data
-            if hasattr(data, "to_dict") and callable(data.to_dict):
-                data = data.to_dict()
+            data = _payload(r.data)
             row = {
                 f: data.get(f) if isinstance(data, dict) and f in data else getattr(r, f, None)
                 for f in fields

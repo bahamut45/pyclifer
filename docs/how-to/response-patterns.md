@@ -43,22 +43,22 @@ gives back.
 
 The simplest case: a command that creates or retrieves one resource.
 
-**Model** — a dataclass ([`tasks/models.py`](https://github.com/bahamut45/pyclifer/blob/main/src/pyclifer/apps/demo/apps/tasks/models.py)):
+**Model** — a `pyclifer.BaseModel` ([`tasks/models.py`](https://github.com/bahamut45/pyclifer/blob/main/src/pyclifer/apps/demo/apps/tasks/models.py)):
 
 ```python
 # tasks/models.py
 import datetime
-from dataclasses import dataclass, field
+
+from pyclifer import BaseModel
 
 
-@dataclass
-class Task:
+class Task(BaseModel):
     id: str
     title: str
     status: str = "open"
     priority: str = "medium"
     due_date: datetime.date | None = None
-    created_at: datetime.datetime = field(default_factory=datetime.datetime.now)
+    created_at: datetime.datetime
 ```
 
 **Renderer** — set class attributes, override nothing ([`tasks/renderers.py`](https://github.com/bahamut45/pyclifer/blob/main/src/pyclifer/apps/demo/apps/tasks/renderers.py)):
@@ -77,8 +77,10 @@ class TaskAddRenderer(BaseRenderer):
     failure_message = "Failed to add task."
 ```
 
-`fields` drives JSON/YAML/raw serialization. `columns` drives the table. Both default to all
-dataclass fields when left empty — set them explicitly to control ordering and visibility.
+`fields` drives JSON/YAML/raw serialization. `columns` drives the table. Both default to the
+fields of `model_class` when left empty (see [Table Columns](../output-formatting.md#table-columns))
+— set them explicitly to control ordering and visibility. `model_class` takes a subclass of
+`pyclifer.BaseModel`.
 `failure_message` is optional for single-result commands: when omitted, the `OperationResult.message`
 set in the interface propagates automatically (see [Error Handling](error-handling.md)).
 
