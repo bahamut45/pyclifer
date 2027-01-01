@@ -460,7 +460,7 @@ class ScaffoldingInterface(BaseInterface):
 
         app_leaf = app.split(".")[-1]
         renderer_cls = f"{self._names(app_leaf)['name_singular_pascal']}Renderer"
-        noun = app_leaf.replace("_", " ")
+        noun = self._names(app_leaf)["name_snake"].replace("_", " ")
         content = interfaces_file.read_text()
 
         # Inject OperationResult import if the file was generated from an older template.
@@ -634,7 +634,8 @@ class ScaffoldingInterface(BaseInterface):
         Returns:
             Absolute path to the app directory.
         """
-        parts = app_path.split(".")
+        # `add app` and `add group` name the directories in snake_case.
+        parts = app_path.replace("-", "_").split(".")
         path = self._root / "src" / self._detect_package() / "apps" / parts[0]
         for part in parts[1:]:
             path = path / "apps" / part
