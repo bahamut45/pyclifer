@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,23 @@ def cli():
 def show(name):
     '''Show the value.'''
     return Response(success=True, message="ok", data={"name": name})
+
+cli(prog_name="cli")
+"""
+
+# The same application without pyclifer, to tell what click-extra does on its own.
+CLICK_EXTRA_APP = """
+import click_extra
+
+@click_extra.group()
+def cli():
+    '''Test application.'''
+
+@cli.command()
+@click_extra.option("--name", default="none")
+def show(name):
+    '''Show the value.'''
+    click_extra.echo(name)
 
 cli(prog_name="cli")
 """
@@ -68,15 +86,24 @@ def _forbidden(path: Path) -> str:
 unreadable = pytest.mark.parametrize("damage", [_latin1, _forbidden], ids=["latin-1", "no access"])
 
 
-def _run(home: Path, args: list[str], policy: str | None = None) -> tuple[int, str, str]:
+def _run(
+    home: Path,
+    args: list[str],
+    policy: str | None = None,
+    app: str = APP,
+    cwd: Path | None = None,
+    extra_env: dict[str, str] | None = None,
+) -> tuple[int, str, str]:
     """Run the application and return its exit code, stdout and stderr."""
     options: dict[str, str] = {} if policy is None else {"config_errors": policy}
     env = {key: value for key, value in os.environ.items() if key != "XDG_CONFIG_HOME"}
     env |= {"HOME": str(home), "APP_OPTIONS": json.dumps(options), "COLUMNS": "1000"}
+    env |= extra_env or {}
     result = subprocess.run(  # noqa: S603 - fixed interpreter, code written in this file
-        [sys.executable, "-I", "-c", APP, *args],
+        [sys.executable, "-I", "-c", app, *args],
         capture_output=True,
         env=env,
+        cwd=cwd,
         check=False,
         timeout=60,
     )
@@ -196,6 +223,84 @@ class TestUnreadableExplicitFile:
         assert code == 1
         assert cause in json.loads(stdout)["message"]
         assert "Traceback" not in stderr
+
+
+class TestNamedByTheEnvironmentVariable:
+    """A file named through CLI_CONFIG is named directly too, even with a tilde."""
+
+    def test_the_command_stops(self, home):
+        home.mkdir(exist_ok=True)
+        cause = _latin1(home / "given.toml")
+
+        code, _, stderr = _run(home, ["show"], "warn", extra_env={"CLI_CONFIG": "~/given.toml"})
+
+        assert code == 1
+        assert _says(stderr, str(home / "given.toml"))
+        assert _says(stderr, cause)
+
+
+folders = pytest.mark.skipif(
+    int(version("click-extra").split(".")[0]) < 10,
+    reason="click-extra 9 refuses a folder given to --config",
+)
+
+
+@unreadable
+@policies
+@pytest.mark.parametrize(
+    "value", ["*.toml", pytest.param("", marks=folders)], ids=["pattern", "folder"]
+)
+class TestSeveralFilesNamedByOneValue:
+    """A pattern or a folder asks for the first usable file, as click-extra 10 does."""
+
+    def test_the_next_readable_file_is_applied(self, home, tmp_path, damage, policy, value):
+        given = tmp_path / "given"
+        given.mkdir()
+        cause = damage(given / "a.toml")
+        (given / "b.toml").write_bytes(GOOD)
+
+        code, stdout, stderr = _run(
+            home, ["-o", "json", "--config", str(given / value), "show"], policy
+        )
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        # Not counted: click-extra prints a warning logged while --config loads a second time.
+        assert _says(stderr, str(given / "a.toml"))
+        assert _says(stderr, cause)
+
+    def test_no_readable_file_stops_the_command(self, home, tmp_path, damage, policy, value):
+        given = tmp_path / "given"
+        given.mkdir()
+        cause = damage(given / "a.toml")
+
+        code, stdout, stderr = _run(home, ["--config", str(given / value), "show"], policy)
+
+        assert code == 1
+        assert _says(stderr, str(given / "a.toml"))
+        assert _says(stderr, cause)
+        assert "WARNING" not in stderr
+        assert stdout == ""
+
+
+class TestSameFileAsClickExtra:
+    """pyclifer does not change which file --config applies."""
+
+    @pytest.mark.parametrize(
+        "parts",
+        [("{d}/a.toml", "{d}/b.toml"), ("{d}/b.toml", "{d}/a.toml"), ("b.toml", "a.toml")],
+        ids=["full paths a|b", "full paths b|a", "names only b|a"],
+    )
+    def test_a_value_with_a_pipe(self, home, tmp_path, parts):
+        for name in ("a", "b"):
+            (tmp_path / f"{name}.toml").write_text(f'[cli.show]\nname = "{name}"\n')
+        args = ["--config", "|".join(part.format(d=tmp_path) for part in parts), "show"]
+
+        _, expected, _ = _run(home, args, app=CLICK_EXTRA_APP, cwd=tmp_path)
+        code, stdout, _ = _run(home, ["-o", "json", *args], cwd=tmp_path)
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == expected.strip()
 
 
 class TestSettingValue:

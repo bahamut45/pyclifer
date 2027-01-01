@@ -170,8 +170,9 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             *args: Positional arguments.
             is_global: If True, this option will be propagated to subcommands.
             config_errors: What an unusable discovered file does: "error" stops the command,
-                "warn" leaves the file out with a warning. A file given to the option itself
-                always stops the command.
+                "warn" leaves the file out with a warning. A file named directly to the option
+                always stops the command. A pattern or a folder given to it takes the first
+                readable file.
             **kwargs: Keyword arguments.
 
         Raises:
@@ -261,7 +262,8 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
 
         click-extra sorts the matches of a single pattern alphabetically, which would
         override the priority order built by default_pattern (system before user).
-        Searching sub-patterns one at a time keeps that order. Files that cannot be read
+        Searching sub-patterns one at a time keeps that order. A value given to the option
+        is not split, so the file applied is the one click-extra picks. Files that cannot be read
         are reported instead of being handed to click-extra, which would crash on them or
         skip them without a word, depending on its version.
 
@@ -275,9 +277,10 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             FileNotFoundError: When no sub-pattern matches any file.
             ClickException: When a file cannot be read and that stops the command.
         """
+        explicit = self._given_by_the_user()
         found = False
-        for sub_pattern in pattern.split("|"):
-            for target in self._readable_targets(sub_pattern):
+        for sub_pattern in [pattern] if explicit else pattern.split("|"):
+            for target in self._readable_targets(sub_pattern, explicit):
                 try:
                     for result in super().search_and_read_file(target):
                         found = True
@@ -306,19 +309,38 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             return
         yield from super().parent_patterns(pattern)
 
-    def _readable_targets(self, pattern: str) -> Iterator[str]:
+    @staticmethod
+    def _given_by_the_user() -> bool:
+        """Tell whether the location being read is a value given to the option."""
+        ctx = get_current_context(silent=True)
+        return ctx is not None and ctx.meta.get(_CONFIG_EXPLICIT, False)
+
+    def _readable_targets(self, pattern: str, explicit: bool) -> Iterator[str]:
         """Yield what click-extra can safely read for one pattern."""
         files = [] if pattern.startswith(("http://", "https://")) else self._local_files(pattern)
         if not files:
             # A URL, a stream, a folder or nothing at all: click-extra keeps its own handling.
             yield pattern
             return
+        # A pattern or a folder given to the option asks for the first usable file,
+        # unlike a file named directly, which is the one the user wants.
+        several = explicit and files != [Path(pattern).expanduser().resolve()]
+        stops = not several and (explicit or self.config_errors == "error")
+        skipped: list[tuple[Path, str]] = []
+        readable = False
         for path in files:
             cause = self._why_unreadable(path)
             if cause is None:
+                readable = True
+                self._warn_unusable(skipped)
                 yield _FoundFile(path)
+            elif stops:
+                raise self._unusable(path, cause)
             else:
-                self._report_unusable(path, cause)
+                skipped.append((path, cause))
+        if several and not readable:
+            raise self._unusable(*skipped[0])
+        self._warn_unusable(skipped)
 
     def _local_files(self, pattern: str) -> list[Path]:
         """Return the files matching a pattern, found and ordered as click-extra does."""
@@ -352,18 +374,22 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             return error.strerror or str(error)
         return None
 
-    def _report_unusable(self, path: Path, cause: str) -> None:
-        """Stop the command or warn about a file that cannot be used."""
-        message = f"Cannot read the configuration file {path}: {cause}."
+    @staticmethod
+    def _unusable(path: Path, cause: str) -> click_extra.ClickException:
+        """Build the error that stops the command on a file that cannot be used."""
+        return click_extra.ClickException(f"Cannot read the configuration file {path}: {cause}.")
+
+    def _warn_unusable(self, skipped: list[tuple[Path, str]]) -> None:
+        """Warn about the files left out, then forget them."""
         ctx = get_current_context(silent=True)
         meta = ctx.meta if ctx is not None else {}
-        if meta.get(_CONFIG_EXPLICIT) or self.config_errors == "error":
-            raise click_extra.ClickException(message)
         # The same file can be searched twice in one run: warn about it once.
         reported = meta.setdefault(_CONFIG_REPORTED, set())
-        if path not in reported:
-            reported.add(path)
-            _log.warning(message)
+        for path, cause in skipped:
+            if path not in reported:
+                reported.add(path)
+                _log.warning(self._unusable(path, cause).message)
+        skipped.clear()
 
     def read_and_parse_conf(
         self, pattern: str
