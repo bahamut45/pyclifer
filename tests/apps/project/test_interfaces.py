@@ -406,6 +406,32 @@ class TestGeneratedCommandRuns:
 
         self._assert_runs(tmp_path / "my-app", ["demo", *groups, "list"])
 
+    @pytest.mark.parametrize("with_core", [False, True], ids=["app", "app-with-core"])
+    def test_a_failed_result_shows_its_reason(self, project, tmp_path, with_core) -> None:
+        """The table of a generated command says why a result failed."""
+        list(project.add_app("servers", with_core=with_core))
+        list(project.add_command("restart", "servers"))
+
+        root = tmp_path / "my-app"
+        interfaces = root / "src" / "my_app" / "apps" / "servers" / "interfaces.py"
+        stub = "# TODO: implement\n        return []"
+        assert stub in interfaces.read_text()
+        interfaces.write_text(
+            interfaces.read_text().replace(
+                stub, 'return [OperationResult.error("db", "connection refused")]'
+            )
+        )
+
+        completed = subprocess.run(
+            [sys.executable, "-c", "from my_app.cli import app; app()", "servers", "restart"],
+            env={**os.environ, "PYTHONPATH": str(root / "src"), "COLUMNS": "100"},
+            capture_output=True,
+            text=True,
+        )
+
+        assert completed.returncode == 1, completed.stderr
+        assert "connection refused" in completed.stdout
+
     def test_hyphenated_app_command_runs(self, project, tmp_path) -> None:
         """An app named with a hyphen is found again under the same spelling."""
         list(project.add_app("my-users"))
