@@ -275,8 +275,9 @@ This covers:
 An empty file, or one holding comments only, is not an error. A `.conf` file is read as a list of
 command line options, which accepts about any text: one written for another program is not reported.
 
-With `--output-format json` or `yaml`, the message is also in the answer on stdout. `--help` and
-`--version` keep working.
+With `--output-format json` or `yaml`, the message is also in the answer on stdout, wherever the
+option is written on the command line. `--help` and `--version` keep working, even after a `--config`
+naming a file that cannot be used: the problem is then a warning.
 
 The exit code tells a script what to fix. It is also the `error_code` of the structured answer:
 
@@ -312,6 +313,20 @@ when none can be used.
 
 The warning is a log record, so `--verbosity ERROR` hides it. Any other value of `config_errors` raises
 `ValueError`.
+
+### Nothing to Load from `--config`
+
+A value given to `--config`, or to its environment variable, must lead to a configuration:
+
+| The value leads to | Message | Exit code |
+|---|---|---|
+| no file, or a URL answering "not found" | `No configuration file found at <value>.` | `ExitCode.NOT_FOUND` (3) |
+| only files whose name matches no format | `<file>: no format matches its name.` | `ExitCode.INVALID_INPUT` (5) |
+| a file holding comments only | `<file> parses as TOML but holds no configuration.` | `ExitCode.INVALID_INPUT` (5) |
+| a URL whose content no format can read | `No configuration can be read from <url>.` | `ExitCode.INVALID_INPUT` (5) |
+| a URL that cannot be reached | `Cannot read the configuration file <url>: Connection refused.` | `ExitCode.ERROR` (1) |
+
+An empty file, such as `/dev/null`, is accepted: the application runs on its defaults.
 
 ### Wrong Shape
 
@@ -358,8 +373,9 @@ An empty section holds no setting and is ignored. Keys the application does not 
 
 A file whose name starts with a dot, such as `.local.toml`, is never read: none of the file patterns
 match it. pyclifer reports no error about it, even when it is unreadable, like the `._config.toml` that
-macOS leaves beside a copied file. `--verbosity DEBUG` logs each file ignored this way. Naming a hidden file with `--config` answers
-`No configuration file found.`, unless the application declares `file_format_patterns` that match it.
+macOS leaves beside a copied file. `--verbosity DEBUG` logs each file ignored this way. Naming a hidden
+file with `--config` is refused, as no format matches its name, unless the application declares
+`file_format_patterns` that match it.
 
 ## Configuration in Code
 

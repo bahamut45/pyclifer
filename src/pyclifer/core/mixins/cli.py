@@ -32,6 +32,40 @@ class StoreInMetaMixin:
         super().__init__(*args, **kwargs)
 
 
+HELP_ASKED_META = "pyclifer.help_asked"
+"""Meta key set when the command line asks for the help or the version."""
+
+
+class HelpRequestMixin:
+    """Mixin that records whether the help or the version was asked on the command line."""
+
+    def make_parser(self, ctx: click_extra.Context) -> Any:
+        """Build the parser of the group, noting a request for the help or the version.
+
+        The configuration option is read before the help when it is written first, and must
+        know that the help is coming.
+
+        Args:
+            ctx: The context being parsed.
+
+        Returns:
+            The parser Click builds, which records what it finds.
+        """
+        # noinspection PyUnresolvedReferences
+        parser = super().make_parser(ctx)
+        parse = parser.parse_args
+
+        def parse_args(args: list[str]) -> tuple[dict[str, Any], list[str], list[Any]]:
+            """Parse the arguments and note whether the help or the version is among them."""
+            values, rest, order = parse(args=args)
+            if any(param.name in ("help", "version") for param in order):
+                ctx.meta[HELP_ASKED_META] = True
+            return values, rest, order
+
+        parser.parse_args = parse_args
+        return parser
+
+
 class GlobalOptionsMixin:
     """Mixin that propagates global options to subcommands."""
 

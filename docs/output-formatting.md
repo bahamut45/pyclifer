@@ -630,8 +630,10 @@ any other failure, so a program that parses stdout always gets a response it can
 - The usual Click error message stays on **stderr** for a person at a terminal.
 - Other `ClickException` errors raised while the command line is parsed are answered the same
   way, with `error_type` set to `"click_error"` and their own exit code (usually `1`).
-- If the error occurs before `--output-format` has been read (for example a missing required
-  global option), the application's `output_format_default` decides the format.
+- The format written on the command line is used even when the error comes before click processes
+  `--output-format`, such as a missing required global option or an unknown option. Without one, the
+  application's `output_format_default` decides. After an unknown option, a value glued to the short
+  form (`-ojson`) is not read.
 
 Nothing changes for the `table`, `rich` and `raw` formats, for applications that do not use
 `handle_response`, or for `--help` and `--version`: Click keeps printing its own text.

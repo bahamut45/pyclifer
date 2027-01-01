@@ -33,6 +33,16 @@ stdout cannot write a character. See [Output Encoding](../output-formatting.md#o
 
 ---
 
+## HelpRequestMixin
+
+Notes whether the command line asks for `--help` or `--version`. The configuration option is read first
+when it is written first: with this note, a file it cannot load becomes a warning, and the help or the
+version is answered. Both pyclifer group classes use it.
+
+::: pyclifer.core.mixins.cli.HelpRequestMixin
+
+---
+
 ## GlobalOptionsMixin
 
 Propagates options from a parent group to all child commands and subgroups at registration time.

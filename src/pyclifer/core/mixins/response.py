@@ -94,6 +94,8 @@ class HandleResponseMixin:
         Returns:
             The remaining arguments, as returned by Click.
         """
+        # Click consumes the list it parses, and an error may need it afterwards.
+        given = list(args)
         try:
             # noinspection PyUnresolvedReferences
             return super().parse_args(ctx, args)
@@ -101,12 +103,36 @@ class HandleResponseMixin:
             # On a bare call click-extra swallows an error raised by an event handler,
             # then Click shows the help. Report the handler error rather than lose it.
             pending = ctx.meta.pop(PENDING_ERROR_META, None)
+            self._read_output_format(ctx, given)
             if pending is None or pending is error:
                 self._answer_click_exception(ctx, error)
                 raise
             self._answer_click_exception(ctx, pending)
             pending.show()
             raise
+
+    def _read_output_format(self, ctx: click_extra.Context, args: list[str]) -> None:
+        """Record the output format asked for when an error came before Click processed it.
+
+        The arguments are read by Click's own parser, which runs no callback. When it cannot
+        split them, such as on an unknown option, the option is looked for along the whole
+        line, as global options are.
+        """
+        root = ctx.find_root()
+        param = next((p for p in getattr(self, "params", []) if p.name == "output_format"), None)
+        if param is None or "pyclifer.output_format" in root.meta:
+            return
+        try:
+            # noinspection PyUnresolvedReferences
+            values = self.make_parser(ctx).parse_args(args=list(args))[0]
+        except click_extra.ClickException:
+            # Lazy import to break a circular dependency: decorators imports the mixins.
+            from pyclifer.core.decorators import GroupDecorator
+
+            values = GroupDecorator._extract_params(args, [param])[0]
+        value = values.get(param.name) or param.value_from_envvar(ctx)
+        if value:
+            root.meta["pyclifer.output_format"] = str(value).lower()
 
     def invoke(self, ctx: click_extra.Context) -> Any:
         """Invoke the group, answering a Click error in a structured format.

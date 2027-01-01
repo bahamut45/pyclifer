@@ -5,6 +5,7 @@ import os
 from importlib.metadata import version
 from pathlib import Path
 from unittest.mock import Mock, patch
+from urllib.error import URLError
 
 import click_extra
 import pytest
@@ -994,3 +995,98 @@ class TestCustomConfigOptionWrongShape:
         assert result.exit_code == 0
         assert "pair=('a', 'b')" in result.output
         assert result.stderr == ""
+
+
+class TestCustomConfigOptionNamedLocation:
+    """A value given to the option that loads nothing is answered, not only logged."""
+
+    @pytest.fixture
+    def folder(self, tmp_path, monkeypatch):
+        """An empty folder, with no configuration to discover."""
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "none"))
+        return tmp_path
+
+    @staticmethod
+    def _make_app():
+        """Build an app named cli with one command."""
+
+        @app_group()
+        def cli():
+            """App"""
+
+        @cli.command()
+        def show():
+            """Show"""
+            click_extra.echo("ran")
+
+        return cli
+
+    @pytest.mark.parametrize(
+        ("name", "content", "exit_code", "message"),
+        [
+            ("no.toml", None, ExitCode.NOT_FOUND, "No configuration file found at"),
+            ("c.txt", "a = 1\n", ExitCode.INVALID_INPUT, "no format matches its name"),
+            ("c.toml", "# x\n", ExitCode.INVALID_INPUT, "holds no configuration"),
+        ],
+    )
+    def test_the_answer_is_structured(self, folder, name, content, exit_code, message):
+        target = folder / name
+        if content is not None:
+            target.write_text(content)
+
+        result = invoke(self._make_app(), ["--config", str(target), "-o", "json", "show"])
+
+        assert result.exit_code == exit_code
+        assert message in result.json["message"]
+
+    @pytest.mark.parametrize(
+        ("error", "exit_code", "message"),
+        [
+            (
+                URLError(ConnectionRefusedError(111, "Connection refused")),
+                ExitCode.ERROR,
+                "refused",
+            ),
+            (URLError("no route"), ExitCode.ERROR, "no route"),
+            (None, ExitCode.INVALID_INPUT, "No configuration can be read from"),
+        ],
+        ids=["system reason", "text reason", "nothing parsed"],
+    )
+    def test_a_url_that_gives_nothing(self, folder, error, exit_code, message):
+        url = "http://127.0.0.1:1/c.toml"
+        answer = {"side_effect": error} if error else {"return_value": (None, None)}
+
+        with patch.object(ConfigOption, "_read_explicit_conf", **answer):
+            result = invoke(self._make_app(), ["--config", url, "-o", "json", "show"])
+
+        assert result.exit_code == exit_code
+        assert message in result.json["message"]
+
+    def test_a_url_not_found(self, folder):
+        url = "http://127.0.0.1:1/c.toml"
+
+        with patch.object(ConfigOption, "_read_explicit_conf", side_effect=FileNotFoundError):
+            result = invoke(self._make_app(), ["--config", url, "-o", "json", "show"])
+
+        assert result.exit_code == ExitCode.NOT_FOUND
+
+    def test_unknown_option_is_reported_before_the_file(self, folder):
+        args = ["--config", str(folder / "no.toml"), "--bogus", "-o", "json", "show"]
+
+        result = invoke(self._make_app(), args)
+
+        # Click stops on the unknown option, before the configuration is read.
+        assert result.exit_code == ExitCode.USAGE_ERROR
+        assert "No such option '--bogus'" in result.json["message"]
+
+    @pytest.mark.parametrize("asked", ["--help", "--version"])
+    def test_help_and_version_are_answered(self, folder, caplog, asked):
+        @app_group(add_version_option=True)
+        def cli():
+            """App"""
+
+        result = invoke(cli, ["--config", str(folder / "no.toml"), asked])
+
+        assert result.exit_code == 0
+        assert ("version" if asked == "--version" else "Usage:") in result.output
+        assert "No configuration file found at" in caplog.text

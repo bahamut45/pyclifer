@@ -20,9 +20,11 @@ from wcmatch import fnmatch, glob
 
 from .events import CONFIG_LOADED, PENDING_ERROR_META
 from .mixins import (
+    HELP_ASKED_META,
     EventsMixin,
     GlobalOptionsMixin,
     HandleResponseMixin,
+    HelpRequestMixin,
     OutputEncodingMixin,
     StoreInMetaMixin,
 )
@@ -160,7 +162,12 @@ class PycliferTimerOption(TimerOption):
 
 
 class PycliferExtraGroup(
-    OutputEncodingMixin, EventsMixin, HandleResponseMixin, GlobalOptionsMixin, click_extra.Group
+    OutputEncodingMixin,
+    EventsMixin,
+    HandleResponseMixin,
+    HelpRequestMixin,
+    GlobalOptionsMixin,
+    click_extra.Group,
 ):
     """Custom group extending click-extra's Group that propagates global options.
 
@@ -170,7 +177,12 @@ class PycliferExtraGroup(
 
 
 class PycliferRichGroup(
-    OutputEncodingMixin, EventsMixin, HandleResponseMixin, GlobalOptionsMixin, RichGroup
+    OutputEncodingMixin,
+    EventsMixin,
+    HandleResponseMixin,
+    HelpRequestMixin,
+    GlobalOptionsMixin,
+    RichGroup,
 ):
     """Custom group based on rich-click that propagates global options."""
 
@@ -236,6 +248,10 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         try:
             super().load_conf(ctx, param, path_pattern)
         except click_extra.ClickException as error:
+            if ctx.meta.get(HELP_ASKED_META):
+                # The help and the version are answered whatever state the file is in.
+                _log.warning(error.message)
+                return
             # click-extra swallows this on a bare call: keep it for the group to report.
             ctx.meta[PENDING_ERROR_META] = error
             raise
@@ -450,12 +466,17 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
         cause = f"not a valid {' or '.join(names)} configuration"
         return _Failure(cause, ExitCode.INVALID_INPUT)
 
-    @staticmethod
-    def _unusable(path: Path, failure: _Failure) -> click_extra.ClickException:
+    @classmethod
+    def _unusable(cls, path: Path | str, failure: _Failure) -> click_extra.ClickException:
         """Build the error that stops the command on a file that cannot be used."""
         message = f"Cannot read the configuration file {path}: {failure.cause}."
+        return cls._refused(message, failure.exit_code)
+
+    @staticmethod
+    def _refused(message: str, exit_code: int) -> click_extra.ClickException:
+        """Build a Click error with its exit code."""
         error = click_extra.ClickException(message)
-        error.exit_code = failure.exit_code
+        error.exit_code = exit_code
         return error
 
     def _warn_unusable(self, skipped: list[tuple[Any, _Failure]]) -> None:
@@ -723,6 +744,48 @@ class CustomConfigOption(StoreInMetaMixin, ConfigOption):
             return None if applied is click_extra.UNSET else applied
 
         return read
+
+    def _read_explicit_conf(self, pattern: str) -> tuple[Any, Any]:
+        """Read the location given to the option, raising an error when nothing loads from it.
+
+        click-extra logs a line and exits instead, which leaves nothing to answer a
+        structured output format with. This is its only private method overridden here:
+        the three reasons it exits for come through it, in both supported versions.
+
+        Args:
+            pattern: The value given to the option.
+
+        Returns:
+            The location read and its configuration.
+
+        Raises:
+            ClickException: When no configuration can be loaded from the location.
+        """
+        try:
+            location, conf = super()._read_explicit_conf(pattern)
+        except FileNotFoundError:
+            raise self._nothing_found(pattern) from None
+        except OSError as error:
+            # A URL that cannot be fetched: its reason says more than the whole error.
+            reason = getattr(error, "reason", error)
+            cause = getattr(reason, "strerror", None) or str(reason)
+            raise self._unusable(pattern, _Failure(cause, ExitCode.ERROR)) from None
+        except ValueError as error:
+            # click-extra names the file holding no setting in this error.
+            raise self._refused(str(error), ExitCode.INVALID_INPUT) from None
+        if location is None:
+            message = f"No configuration can be read from {pattern}."
+            raise self._refused(message, ExitCode.INVALID_INPUT)
+        return location, conf
+
+    def _nothing_found(self, pattern: str) -> click_extra.ClickException:
+        """Build the error for a location nothing was read from."""
+        local = [] if pattern.startswith(("http://", "https://")) else self._local_files(pattern)
+        unread = next((path for path in local if self._is_never_read(path)), None)
+        if unread is not None:
+            failure = _Failure("no format matches its name", ExitCode.INVALID_INPUT)
+            return self._unusable(unread, failure)
+        return self._refused(f"No configuration file found at {pattern}.", ExitCode.NOT_FOUND)
 
     def read_and_parse_conf(
         self, pattern: str
