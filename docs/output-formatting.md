@@ -104,6 +104,10 @@ app.add_command(hello)
 
 ### Level 3 — Explicit decorator: `@returns_response`
 
+Needed when the group or the command does not handle responses itself. Writing it on a command
+that already does is harmless: the `Response` is printed once. A decorator placed above it can
+still change the `Response` before it is printed.
+
 ```python
 from pyclifer import returns_response, Response
 import click

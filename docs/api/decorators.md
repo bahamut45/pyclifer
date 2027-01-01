@@ -129,6 +129,9 @@ Adds `--output-format` to a command (JSON, YAML, Table, Rich, Raw).
 Decorator that intercepts a `Response` return value and dispatches it to the formatter.
 Applied automatically for all commands under `@app_group` (on by default). Use `handle_response=False` on the group or individual commands to opt out.
 
+A command prints its `Response` once, after all of its decorators, even when this decorator is
+written on a command that already handles responses.
+
 ::: pyclifer.returns_response
 
 ---

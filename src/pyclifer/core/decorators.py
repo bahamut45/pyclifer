@@ -5,6 +5,7 @@ import inspect
 import json
 import logging
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import fields
 from time import perf_counter
 from typing import Any, TypeVar, cast
@@ -39,6 +40,12 @@ from .rich_help_config import get_rich_config
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 _log = logging.getLogger(__name__)
+
+_RESPONSE_WRAPPER = "_pyclifer_response_wrapper"
+"""Attribute naming the response wrapper of a function, copied upwards by functools.wraps."""
+
+_COVERED_WRAPPER: ContextVar[Callable | None] = ContextVar("pyclifer_covered_wrapper", default=None)
+"""Response wrapper that must not print, because another one around the same command will."""
 
 
 def _split_group_kwargs(kwargs: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -700,6 +707,91 @@ def _print_minimal_failure(response: Response, output_format: str, print_error: 
     click_extra.echo(text)
 
 
+def _run_and_print(f: Callable, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+    """Run a command function and print the Response it returns."""
+    root = _get_root_context()
+    meta = root.meta if root is not None else {}
+
+    command_error: Exception | None = None
+    try:
+        result = f(*args, **kwargs)
+    except (click_extra.ClickException, click_extra.Abort, ClickExit):
+        # Click's own control flow (usage errors, abort, ctx.exit) is not a command failure:
+        # let Click print it and pick the exit code.
+        raise
+    except Exception as e:
+        command_error = e
+        result = _unhandled_failure(f.__name__, e, meta, "in command")
+    _log.debug(
+        "returns_response: command '%s' returned %s",
+        f.__name__,
+        type(result).__name__,
+    )
+    if isinstance(result, Response):
+        ctx = click_extra.get_current_context(silent=True)
+
+        # Use the actual context object (ctx.obj) if it is a BaseContext
+        # subclass so that custom overrides (e.g., print_result_based_on_format)
+        # are respected.  Fall back to a fresh BaseContext when ctx.obj is
+        # absent or of an unrelated type.
+        obj = ctx.obj if ctx is not None else None
+        output_ctx = obj if isinstance(obj, BaseContext) else BaseContext()
+        output_format = meta.get("pyclifer.output_format", "table")
+
+        # Inject execution time into structured output when timer is active.
+        start_time = meta.get("click_extra.start_time")
+        if (
+            start_time is not None
+            and output_format in ("json", "yaml")
+            and isinstance(result.data, dict)
+        ):
+            # noinspection PyTypeChecker
+            elapsed = perf_counter() - start_time
+            result.data["execution_time"] = round(elapsed, 3)
+            result.data["execution_time_str"] = f"{elapsed:.3f}s"
+        output_ctx.output_format = output_format
+        _log.debug(
+            "returns_response: ctx.obj type=%s, using output_ctx type=%s, "
+            "output_format=%r, meta keys=%s",
+            type(obj).__name__,
+            type(output_ctx).__name__,
+            output_format,
+            list(meta.keys()),
+        )
+        output_filter = meta.get("pyclifer.output_filter")
+        options = {"filter_value": output_filter} if output_filter else {}
+        if command_error is not None:
+            discard_refused_output(output_ctx.console, command_error)
+        try:
+            output_ctx.print_result_based_on_format(result, options=options)
+        except (click_extra.ClickException, click_extra.Abort, ClickExit):
+            raise
+        except Exception as e:
+            # A bug in a renderer is answered like one in the command: in the requested format,
+            # with the failure logged, instead of an empty stdout and a raw traceback.
+            result = _unhandled_failure(f.__name__, e, meta, "while rendering command")
+            discard_refused_output(output_ctx.console, e)
+            try:
+                output_ctx.print_result_based_on_format(result)
+            except (click_extra.ClickException, click_extra.Abort, ClickExit):
+                raise
+            except Exception as second_error:
+                # The failure cannot be printed either. Structured output still owes the
+                # caller a document on stdout, so it is written by hand. Other formats keep
+                # the raw failure, since they promise nothing parseable.
+                if output_format not in ("json", "yaml"):
+                    raise
+                _unhandled_failure(
+                    f.__name__, second_error, meta, "while printing the failure of command"
+                )
+                _print_minimal_failure(result, output_format, second_error)
+        if not result.success and result.error_code and ctx is not None:
+            ctx.exit(result.error_code)
+    else:
+        _log.debug("returns_response: result is not a Response instance — skipping output dispatch")
+    return result
+
+
 def returns_response(f: Callable) -> Callable:
     """Decorator that intercepts a Response return value and prints it automatically.
 
@@ -707,6 +799,10 @@ def returns_response(f: Callable) -> Callable:
     reads the output format stored in ctx.meta['pyclifer.output_format'] (set by
     the --output-format option) and dispatches printing via BaseContext.
     Non-Response return values are left untouched.
+
+    A command prints its Response once, after all of its decorators. Writing this
+    decorator on a command whose group already handles responses is harmless: only
+    the outermost of the two wrappers prints.
 
     Example:
 
@@ -723,94 +819,21 @@ def returns_response(f: Callable) -> Callable:
     Returns:
         The wrapped function.
     """
+    inner = getattr(f, _RESPONSE_WRAPPER, None)
 
     @functools.wraps(f)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        """Wrapper for returning a Response object based on command output"""
-        root = _get_root_context()
-        meta = root.meta if root is not None else {}
-
-        command_error: Exception | None = None
+        """Run the command, printing its Response unless an outer wrapper will."""
+        covered = _COVERED_WRAPPER.get() is wrapper
+        token = _COVERED_WRAPPER.set(inner)
         try:
-            result = f(*args, **kwargs)
-        except (click_extra.ClickException, click_extra.Abort, ClickExit):
-            # Click's own control flow (usage errors, abort, ctx.exit) is not a command failure:
-            # let Click print it and pick the exit code.
-            raise
-        except Exception as e:
-            command_error = e
-            result = _unhandled_failure(f.__name__, e, meta, "in command")
-        _log.debug(
-            "returns_response: command '%s' returned %s",
-            f.__name__,
-            type(result).__name__,
-        )
-        if isinstance(result, Response):
-            ctx = click_extra.get_current_context(silent=True)
+            if covered:
+                return f(*args, **kwargs)
+            return _run_and_print(f, args, kwargs)
+        finally:
+            _COVERED_WRAPPER.reset(token)
 
-            # Use the actual context object (ctx.obj) if it is a BaseContext
-            # subclass so that custom overrides (e.g., print_result_based_on_format)
-            # are respected.  Fall back to a fresh BaseContext when ctx.obj is
-            # absent or of an unrelated type.
-            obj = ctx.obj if ctx is not None else None
-            output_ctx = obj if isinstance(obj, BaseContext) else BaseContext()
-            output_format = meta.get("pyclifer.output_format", "table")
-
-            # Inject execution time into structured output when timer is active.
-            start_time = meta.get("click_extra.start_time")
-            if (
-                start_time is not None
-                and output_format in ("json", "yaml")
-                and isinstance(result.data, dict)
-            ):
-                # noinspection PyTypeChecker
-                elapsed = perf_counter() - start_time
-                result.data["execution_time"] = round(elapsed, 3)
-                result.data["execution_time_str"] = f"{elapsed:.3f}s"
-            output_ctx.output_format = output_format
-            _log.debug(
-                "returns_response: ctx.obj type=%s, using output_ctx type=%s, "
-                "output_format=%r, meta keys=%s",
-                type(obj).__name__,
-                type(output_ctx).__name__,
-                output_format,
-                list(meta.keys()),
-            )
-            output_filter = meta.get("pyclifer.output_filter")
-            options = {"filter_value": output_filter} if output_filter else {}
-            if command_error is not None:
-                discard_refused_output(output_ctx.console, command_error)
-            try:
-                output_ctx.print_result_based_on_format(result, options=options)
-            except (click_extra.ClickException, click_extra.Abort, ClickExit):
-                raise
-            except Exception as e:
-                # A bug in a renderer is answered like one in the command: in the requested format,
-                # with the failure logged, instead of an empty stdout and a raw traceback.
-                result = _unhandled_failure(f.__name__, e, meta, "while rendering command")
-                discard_refused_output(output_ctx.console, e)
-                try:
-                    output_ctx.print_result_based_on_format(result)
-                except (click_extra.ClickException, click_extra.Abort, ClickExit):
-                    raise
-                except Exception as second_error:
-                    # The failure cannot be printed either. Structured output still owes the
-                    # caller a document on stdout, so it is written by hand. Other formats keep
-                    # the raw failure, since they promise nothing parseable.
-                    if output_format not in ("json", "yaml"):
-                        raise
-                    _unhandled_failure(
-                        f.__name__, second_error, meta, "while printing the failure of command"
-                    )
-                    _print_minimal_failure(result, output_format, second_error)
-            if not result.success and result.error_code and ctx is not None:
-                ctx.exit(result.error_code)
-        else:
-            _log.debug(
-                "returns_response: result is not a Response instance — skipping output dispatch"
-            )
-        return result
-
+    setattr(wrapper, _RESPONSE_WRAPPER, wrapper)
     return wrapper
 
 
