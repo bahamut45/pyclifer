@@ -276,8 +276,18 @@ An empty file, or one holding comments only, is not an error. A `.conf` file is 
 command line options, which accepts about any text: one written for another program is not reported.
 
 With `--output-format json` or `yaml`, the message is also in the answer on stdout. `--help` and
-`--version` keep working. On a bare call (`myapp` alone) the help is printed, then the message, and the
-exit code is 2 instead of 1.
+`--version` keep working.
+
+The exit code tells a script what to fix. It is also the `error_code` of the structured answer:
+
+| Cause | Exit code |
+|-------|-----------|
+| not UTF-8, or malformed | `ExitCode.INVALID_INPUT` (5) |
+| no permission to read | `ExitCode.PERMISSION_DENIED` (4) |
+| any other read error | `ExitCode.ERROR` (1) |
+
+On a bare call (`myapp` alone) the help is printed, then the message, and the exit code is 2 whatever
+the cause.
 
 An application may prefer to go on without a file it found on its own:
 

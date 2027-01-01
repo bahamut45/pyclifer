@@ -1,5 +1,6 @@
 """Tests for CustomConfigOption - focusing on custom logic only."""
 
+import errno
 import os
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -11,6 +12,7 @@ from click_extra.context import CONF_SOURCE
 
 from pyclifer.core.classes import CustomConfigOption
 from pyclifer.core.decorators import app_group, option
+from pyclifer.core.output.exit_codes import ExitCode
 from pyclifer.testing import invoke
 
 
@@ -664,7 +666,7 @@ class TestCustomConfigOptionUnusableFile:
 
         result = invoke(self._make_app(), ["show"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == ExitCode.INVALID_INPUT
         assert "not valid UTF-8" in result.stderr
 
     def test_warn_keeps_the_readable_files(self, app_dir, caplog):
@@ -688,7 +690,7 @@ class TestCustomConfigOptionUnusableFile:
 
         result = invoke(self._make_app(), ["show"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == ExitCode.PERMISSION_DENIED
         assert "Permission denied" in result.stderr
 
     def test_binary_format_is_not_read_as_text(self, app_dir):
@@ -731,7 +733,7 @@ class TestCustomConfigOptionUnusableFile:
 
         result = invoke(self._make_app(), ["--config", str(tmp_path / "*.toml"), "show"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == ExitCode.INVALID_INPUT
         assert "not valid UTF-8" in result.stderr
 
     def test_hidden_file_is_left_alone(self, app_dir):
@@ -757,7 +759,7 @@ class TestCustomConfigOptionUnusableFile:
 
         result = invoke(self._make_app(), ["show"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == ExitCode.INVALID_INPUT
         assert "not a valid TOML configuration" in result.stderr
 
     def test_file_without_settings_is_not_reported(self, app_dir):
@@ -774,6 +776,22 @@ class TestCustomConfigOptionUnusableFile:
         found = list(option_.search_and_read_file(str(tmp_path / "config.ini")))
 
         assert len(found) == 1
+
+    def test_other_read_error_uses_the_general_code(self, app_dir, monkeypatch):
+        (app_dir / "config.toml").write_text("[cli]\n")
+        original = Path.read_text
+
+        def failing(path, *args, **kwargs):
+            if path.name == "config.toml":
+                raise OSError(errno.EIO, "Input/output error")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", failing)
+
+        result = invoke(self._make_app(), ["show"])
+
+        assert result.exit_code == ExitCode.ERROR
+        assert "Input/output error" in result.stderr
 
     def test_outside_a_command_the_setting_applies(self, tmp_path):
         self._latin1(tmp_path / "config.toml")

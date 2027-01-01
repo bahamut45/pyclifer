@@ -156,7 +156,7 @@ class TestExplicitFile:
         [
             ({}, "nope.toml", 2, "No configuration file found"),
             ({}, "", 2, "No configuration file found"),
-            ({"bad.toml": "[cli.show\n"}, "bad.toml", 1, "valid TOML"),
+            ({"bad.toml": "[cli.show\n"}, "bad.toml", 5, "valid TOML"),
         ],
         ids=["missing file", "empty directory", "invalid file"],
     )

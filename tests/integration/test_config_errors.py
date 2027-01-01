@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from pyclifer import ExitCode
+
 APP = """
 import json, os
 from pyclifer import Response, app_group, option
@@ -87,6 +89,10 @@ def _forbidden(path: Path) -> str:
 unreadable = pytest.mark.parametrize("damage", [_latin1, _forbidden], ids=["latin-1", "no access"])
 
 
+# A script tells a file to fix from a permission to fix by the exit code.
+EXIT_CODES = {_latin1: ExitCode.INVALID_INPUT, _forbidden: ExitCode.PERMISSION_DENIED}
+
+
 def _run(
     home: Path,
     args: list[str],
@@ -146,7 +152,7 @@ class TestUnreadableDiscoveredFile:
 
         code, stdout, stderr = _run(home, ["show"], policy)
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert _says(stderr, str(config_dir / "b.toml"))
         assert _says(stderr, cause)
         assert "Traceback" not in stderr
@@ -178,7 +184,8 @@ class TestUnreadableDiscoveredFile:
 
         code, stdout, stderr = _run(home, ["-o", "json", "show"])
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
+        assert json.loads(stdout)["error_code"] == code
         message = json.loads(stdout)["message"]
         assert str(config_dir / "b.toml") in message
         assert cause in message
@@ -209,7 +216,7 @@ class TestUnreadableExplicitFile:
             home, ["--config", str(tmp_path / "given.toml"), "show"], policy
         )
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert _says(stderr, str(tmp_path / "given.toml"))
         assert _says(stderr, cause)
         assert "Traceback" not in stderr
@@ -221,7 +228,7 @@ class TestUnreadableExplicitFile:
 
         code, stdout, stderr = _run(home, args, policy)
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert cause in json.loads(stdout)["message"]
         assert "Traceback" not in stderr
 
@@ -235,7 +242,7 @@ class TestNamedByTheEnvironmentVariable:
 
         code, _, stderr = _run(home, ["show"], "warn", extra_env={"CLI_CONFIG": "~/given.toml"})
 
-        assert code == 1
+        assert code == ExitCode.INVALID_INPUT
         assert _says(stderr, str(home / "given.toml"))
         assert _says(stderr, cause)
 
@@ -277,7 +284,7 @@ class TestSeveralFilesNamedByOneValue:
 
         code, stdout, stderr = _run(home, ["--config", str(given / value), "show"], policy)
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert _says(stderr, str(given / "a.toml"))
         assert _says(stderr, cause)
         assert "WARNING" not in stderr
@@ -431,7 +438,7 @@ class TestMalformedFile:
 
         code, stdout, stderr = _run(home, ["show"])
 
-        assert code == 1
+        assert code == ExitCode.INVALID_INPUT
         assert _says(stderr, str(config_dir / name))
         assert _says(stderr, cause)
         assert "Traceback" not in stderr
@@ -453,7 +460,7 @@ class TestMalformedFile:
 
         code, stdout, stderr = _run(home, args, "warn")
 
-        assert code == 1
+        assert code == ExitCode.INVALID_INPUT
         assert cause in json.loads(stdout)["message"]
         assert "Traceback" not in stderr
 
