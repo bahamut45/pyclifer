@@ -4,7 +4,9 @@ import datetime
 import inspect
 
 import pytest
+from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 import pyclifer.core.output.tables as tables_module
 from pyclifer.core.output.tables import (
@@ -155,6 +157,30 @@ class TestCliTable:
         assert t.__rich_field__("Plain String") == "Plain String"
         assert t.__rich_field__(datetime.datetime(2024, 6, 1, 14, 30)) == "2024-06-01 14:30"
         assert t.__rich_field__(datetime.date(2024, 6, 1)) == "2024-06-01"
+
+    @pytest.mark.parametrize("value", [1.5, {"key": "[/red]"}, [1, 2]])
+    def test_non_renderable_cells_show_literal_values(self, value: object) -> None:
+        """Render non-Rich values without interpreting their contents as markup"""
+        fields = {"value": CliTableColumn(header="Value")}
+        table = CliTable(fields=fields, rows=[{"value": value}])
+
+        console = Console(width=80)
+        with console.capture() as output:
+            console.print(table)
+
+        assert str(value) in output.get()
+
+    def test_preserves_rich_cells(self) -> None:
+        """Keep the original Rich object and its styling"""
+        value = Text("ready", style="bold green")
+        table = CliTable(fields={}, rows=[])
+        assert table.__rich_field__(value) is value
+
+    def test_dotted_relation_with_numeric_values(self, sample_fields: dict) -> None:
+        """Join formatted values from a dotted column"""
+        table = CliTable(fields=sample_fields, rows=[])
+        row = {"roles": [{"name": 1.5}, {"name": 2}]}
+        assert table._generate_columns(sample_fields, row)[3] == "1.5,2"
 
     def test_rich_field_custom_formats(self, sample_fields: dict) -> None:
         """Test that datetime_format and date_format are honoured."""

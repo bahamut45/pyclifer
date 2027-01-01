@@ -6,6 +6,8 @@ from operator import attrgetter
 from typing import Any
 
 from rich import box
+from rich.markup import escape
+from rich.protocol import is_renderable
 from rich.table import Column, Table
 
 
@@ -166,7 +168,8 @@ class CliTable:
 
         Converts booleans to emoji representations, integers to strings,
         and None values to "N/A". Formats datetime and date values using
-        the instance's datetime_format and date_format strings.
+        the instance's datetime_format and date_format strings. Preserves Rich
+        renderables and escapes the text of other values for display.
 
         Args:
             field: The field value to format.
@@ -184,7 +187,7 @@ class CliTable:
             return field.strftime(self.datetime_format)
         if isinstance(field, datetime.date):
             return field.strftime(self.date_format)
-        return field
+        return field if is_renderable(field) else escape(str(field))
 
 
 class ExceptionTable(CliTable):
