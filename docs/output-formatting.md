@@ -249,6 +249,54 @@ In practice, renderers are attached by `BaseInterface.respond()` automatically â
 need to set `renderer=` by hand. See [Error Handling](error-handling.md) and
 [Interfaces](api/interfaces.md) for the full pattern.
 
+## Rows in `data["results"]`
+
+A renderer reads `data["results"]` as a list (or a tuple) of rows.
+
+**Use `OperationResult`.** It carries the status of each row: `item`, `success`, `message` and
+`error_code`. A failed row is red in the table and keeps its status in JSON and YAML output.
+
+```python
+return Response.from_results(
+    [
+        OperationResult.ok("web-1", data={"region": "eu"}),
+        OperationResult.error("web-2", "unreachable"),
+    ],
+    renderer=ServerRenderer(),
+)
+```
+
+A plain dict is also accepted as a row, in a `Response` you build yourself, for data that has no
+status of its own:
+
+```python
+return Response(
+    success=True,
+    message="2 users",
+    data={"results": [{"id": 1, "name": "Alice"}, {"id": 2, "name": "Bob", "team": "ops"}]},
+)
+```
+
+- Without `columns` or `fields`, the table has one column per key, in order of appearance. A
+  row without a key shows `N/A` in its column.
+- With `columns`, the table shows those keys only.
+- With `fields`, JSON and YAML output keeps those keys only. A dict row gets no `item`,
+  `success` or `error_code`.
+- Without `fields`, JSON and YAML output writes the dicts as they are.
+- `_row_style()`, `_result_to_row()`, `_serialize_result()` and `_first_result()` receive a dict
+  row as a successful `OperationResult` whose `data` is the dict. Your own `rich()` reading
+  `response.data["results"]` directly gets the dicts themselves.
+
+Any other type of row, or `results` that is not a list or a tuple, raises a `ValueError` as soon
+as a renderer reads the rows:
+
+```
+Response.data['results'] must hold OperationResult objects or dicts, got str at index 0.
+```
+
+`Response.from_results()` and `Response.from_stream()` take `OperationResult` objects only,
+since they compute the outcome of the command from them.
+
 ## Supported Formats
 
 | Format  | Renderer method called          | Description                                     | Filterable |
