@@ -226,7 +226,8 @@ class ScaffoldingInterface(BaseInterface):
             OperationResult for each file created or modified.
         """
         app_leaf = app.split(".")[-1]
-        ns = {**self._names(name), "app_pascal": self._names(app_leaf)["name_pascal"]}
+        app_names = self._names(app_leaf)
+        ns = {**self._names(name), "app_singular_pascal": app_names["name_singular_pascal"]}
         commands_dir = self._resolve_app_dir(app) / "commands"
         if not commands_dir.exists():
             yield OperationResult.error(
