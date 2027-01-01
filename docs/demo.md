@@ -30,8 +30,8 @@ You will see two sub-groups (`tasks` and `users`) and the global options inherit
 pyclifer demo tasks add --title "Fix login bug" --priority high
 ```
 
-A Rich panel titled **Task added** appears with the new task id and a success message.
-Add a few more tasks to work with:
+A table titled **Task added** shows the new task id, a success mark and a message. With
+`-o rich`, the same response is a panel. Add a few more tasks to work with:
 
 ```bash
 pyclifer demo tasks add --title "Write docs" --priority low \
@@ -92,7 +92,12 @@ Copy an id from the list output:
 pyclifer demo tasks show <task-id>
 ```
 
-A Rich detail panel appears with every field and a colored status/priority badge.
+A table shows the main fields of the task. Add `-o rich` for a panel with every field and a
+colored status/priority badge:
+
+```bash
+pyclifer demo tasks show <task-id> -o rich
+```
 
 ### Error handling
 
@@ -146,8 +151,9 @@ pyclifer demo tasks show "bad-id" -o json
 pyclifer demo tasks sync
 ```
 
-A live progress bar animates as 8 tasks are imported one by one. When the stream closes,
-a green rule prints the total count.
+The table shows the 8 imported tasks once the sync is over. With
+`pyclifer demo tasks sync -o rich`, a live progress bar animates as they are imported one by one,
+and a green rule prints the total count when the stream closes.
 
 Switch to JSON to consume the same operation in a script:
 
@@ -170,7 +176,8 @@ Three seed users (`alice`, `bob`, `carol`) appear in a Rich table on the first c
 pyclifer demo users whoami
 ```
 
-A Rich panel titled **Logged in as \<your-unix-user\>** shows your auto-created profile.
+A table shows your auto-created profile. With `-o rich`, it is a panel titled
+**Logged in as \<your-unix-user\>**.
 
 ## Part 2 — Code Walkthrough
 

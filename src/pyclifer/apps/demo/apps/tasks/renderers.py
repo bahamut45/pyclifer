@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from rich.console import Console
     from rich.progress import TaskID
 
-    from pyclifer import OperationResult, Response
+    from pyclifer import CliTable, OperationResult, Response
 
 _STATUS_COLORS: dict[str, str] = {
     "open": "blue",
@@ -48,6 +48,20 @@ class TaskDetailRenderer(BaseRenderer):
     rich_title = "Task"
     success_message = "Task retrieved successfully."
     failure_message = "Task not found."
+    columns = ["id", "title", "priority", "status", "due_date", "assignee"]
+
+    def table(self, response: Response) -> CliTable:
+        """Show the task, or the reason of a failure that the task columns cannot hold.
+
+        Args:
+            response: The command response carrying the task result.
+
+        Returns:
+            The table of the task, or the table of the failed operation.
+        """
+        if not response.success:
+            return BaseRenderer().table(response)
+        return super().table(response)
 
     def rich(self, response: Response, console: Console) -> None:
         """Display task fields in a panel with a colored status badge.

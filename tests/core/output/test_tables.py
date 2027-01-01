@@ -115,6 +115,11 @@ class TestCliTable:
 
         assert cli_table.__rich__() == "[i]No dataset available.[/i]"
 
+    def test_rich_returns_the_empty_message_when_no_rows(self):
+        """Test that __rich__ returns the given empty_message when no rows exist."""
+        cli_table = CliTable({}, [], empty_message="Nothing here")
+        assert cli_table.__rich__() == "Nothing here"
+
     def test_update_rows_with_none_is_noop(self, sample_fields: dict) -> None:
         """update_rows with rows=None skips row addition (127→exit)."""
         cli_table = CliTable(fields=sample_fields, rows=[])

@@ -476,6 +476,112 @@ class TestFirstResult:
 # ---------------------------------------------------------------------------
 
 
+def _screen(response: Response) -> str:
+    console = Console(width=120, color_system=None)
+    with console.capture() as output:
+        console.print((response.renderer or BaseRenderer()).table(response))
+    # A narrow table wraps its title over several lines.
+    return " ".join(output.get().split())
+
+
+class _TitledRenderer(BaseRenderer):
+    rich_title = "Task deleted"
+
+
+class _ArticleRenderer(BaseRenderer):
+    model_class = _ArticleModel
+
+
+def _article(**overrides) -> _ArticleModel:
+    return _ArticleModel(**{"id": 42, "title": "Hello", "status": "draft", **overrides})
+
+
+class TestTableWithoutDeclaredColumns:
+    def test_shows_item_success_and_message_of_each_result(self) -> None:
+        results = [_ok("web-1", region="eu"), _err("web-2", "unreachable")]
+        screen = _screen(_response(results))
+        for expected in ("Item", "Success", "Message", "web-1", "web-2", "unreachable"):
+            assert expected in screen
+        assert "Region" not in screen
+
+    def test_reads_the_outcome_from_the_result_not_from_its_payload(self) -> None:
+        result = OperationResult.error("web-1", "unreachable", error_code=1)
+        result.data = {"message": "payload text", "item": "payload item"}
+        screen = _screen(_response([result]))
+        assert "unreachable" in screen
+        assert "web-1" in screen
+        assert "payload" not in screen
+
+    def test_shows_model_fields_when_every_row_carries_a_payload(self) -> None:
+        result = OperationResult.ok("post", data=_article())
+        screen = _screen(_response([result], _ArticleRenderer()))
+        for expected in ("Id", "Title", "Status", "42", "Hello", "draft"):
+            assert expected in screen
+        assert "Item" not in screen
+
+    def test_shows_the_outcome_of_a_model_renderer_when_a_row_failed(self) -> None:
+        results = [OperationResult.ok("post", data=_article()), _err("missing", "not found")]
+        screen = _screen(_response(results, _ArticleRenderer()))
+        for expected in ("post", "missing", "not found"):
+            assert expected in screen
+        assert "Title" not in screen
+
+    def test_shows_the_outcome_of_a_model_renderer_when_a_row_has_no_payload(self) -> None:
+        result = OperationResult.ok("post", message="Already up to date")
+        screen = _screen(_response([result], _ArticleRenderer()))
+        assert "Already up to date" in screen
+        assert "Title" not in screen
+
+    def test_titles_a_failure_with_its_message(self) -> None:
+        results = [_err("bad-id", "Task 'bad-id' not found.")]
+        response = Response.from_results(
+            results, failure_message="Nothing deleted", renderer=_TitledRenderer()
+        )
+        screen = _screen(response)
+        assert "Nothing deleted" in screen
+        assert "Task deleted" not in screen
+
+    def test_keeps_the_rich_title_of_a_success(self) -> None:
+        screen = _screen(_response([_ok("t1")], _TitledRenderer()))
+        assert "Task deleted" in screen
+
+    def test_declared_columns_keep_the_rich_title_of_a_failure(self) -> None:
+        class _Declared(_TitledRenderer):
+            columns = ["item"]
+
+        screen = _screen(_response([_err("bad-id")], _Declared()))
+        assert "Task deleted" in screen
+
+    def test_folds_a_long_item_instead_of_cutting_it(self) -> None:
+        item = "3d3f81dd-302c-4879-9102-5cf9ec61d8de"
+        console = Console(width=40, color_system=None)
+        with console.capture() as output:
+            console.print(BaseRenderer().table(_response([_ok(item)])))
+        assert "…" not in output.get()
+
+
+class TestTableWithoutRows:
+    def test_shows_the_message_of_a_response_without_results(self) -> None:
+        screen = _screen(Response(success=True, message="Hello World!"))
+        assert "Hello World!" in screen
+        assert "No dataset available" not in screen
+
+    def test_shows_the_message_of_a_failure_without_results(self) -> None:
+        screen = _screen(Response(success=False, message="Deploy refused", error_code=1))
+        assert "Deploy refused" in screen
+
+    def test_shows_the_message_of_a_failure_with_empty_results(self) -> None:
+        response = Response(success=False, message="Lookup failed", data={"results": []})
+        assert "Lookup failed" in _screen(response)
+
+    def test_says_there_is_no_data_for_a_success_with_empty_results(self) -> None:
+        response = Response(success=True, message="Done", data={"results": []})
+        assert "No dataset available." in _screen(response)
+
+    def test_says_there_is_no_data_without_results_nor_message(self) -> None:
+        assert "No dataset available." in _screen(Response(success=True, message=""))
+
+
 class TestTable:
     def test_table_failed_row_styled_red(self) -> None:
         ok = OperationResult.ok("a")

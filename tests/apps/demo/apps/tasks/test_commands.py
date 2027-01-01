@@ -66,6 +66,10 @@ class TestListCommand:
 
 
 class TestAddCommand:
+    def test_table_shows_the_created_task(self, storage):
+        result = _run(storage, "demo", "tasks", "add", "--title", "My task")
+        assert "Task 'My task' created." in result.output
+
     def test_creates_task_and_calls_upsert(self, storage):
         result = _run(storage, "demo", "tasks", "add", "--title", "My task")
         assert result.exit_code == 0
@@ -111,6 +115,18 @@ class TestAddCommand:
 
 
 class TestShowCommand:
+    def test_table_shows_the_main_fields_of_a_task(self, storage):
+        storage.get_task.return_value = _task()
+        result = _run(storage, "demo", "tasks", "show", "t1")
+        assert "Title" in result.output
+        assert "Descr" not in result.output
+
+    def test_table_shows_why_a_task_is_not_found(self, storage):
+        storage.get_task.return_value = None
+        result = _run(storage, "demo", "tasks", "show", "bad-id")
+        assert result.exit_code == ExitCode.NOT_FOUND
+        assert "not found" in result.output
+
     def test_found_exits_zero(self, storage):
         storage.get_task.return_value = _task()
         result = _run(storage, "demo", "tasks", "show", "t1")
@@ -139,6 +155,14 @@ class TestCompleteCommand:
 
 
 class TestDeleteCommand:
+    def test_table_of_a_failed_delete_does_not_claim_a_deletion(self, storage):
+        storage.delete_task.return_value = False
+        result = _run(storage, "demo", "tasks", "delete", "bad-id", "--yes")
+        # A narrow table wraps its title over several lines.
+        screen = " ".join(result.output.split())
+        assert "Task not found." in screen
+        assert "Task deleted" not in screen
+
     def test_delete_with_yes_flag_calls_storage(self, storage):
         storage.delete_task.return_value = True
         result = _run(storage, "demo", "tasks", "delete", "t1", "--yes")
