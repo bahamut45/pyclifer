@@ -144,7 +144,7 @@ cli.add_command(service)
 **Configuration file** (`~/.config/webctl/config.toml`):
 
 ```toml
-[service.start]
+[webctl.service.start]
 host = "0.0.0.0"
 port = 8080
 workers = 8

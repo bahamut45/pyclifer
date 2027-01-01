@@ -117,9 +117,14 @@ options. The structure mirrors your command hierarchy — you don't manually cre
 
 ### How It Works
 
-- Top-level options go at the root level
+- Everything goes under a top section named after the application
+- Options of the main group go directly in that section
 - Command-specific options go under the command name
 - Sub-commands create nested sections
+
+The name of the top section is the `name` given to `@app_group`, or the name of the decorated function.
+The folder searched is named after the command the user types. Give both the same name to avoid
+surprises.
 
 ### Example CLI Structure
 
@@ -195,11 +200,11 @@ myapp:
 
 ### Key Configuration Rules
 
-1. **Command names become section names**: `@cli.command()` functions create configuration sections
-2. **Option names map directly**: `--database-url` becomes `database-url` in config
-3. **Nested commands create nested sections**: Sub-groups create deeper nesting
-4. **Global options go at root**: Options on the main group go at the top level
-5. **No arbitrary sections**: Only command names are valid top-level sections
+1. **The application is the top section**: anything written outside `[myapp]` is ignored
+2. **Command names become section names**: `connect` is configured in `[myapp.connect]`
+3. **Option names map directly**: `--database-url` is written `database-url` or `database_url`
+4. **Nested commands create nested sections**: a sub-group adds one level
+5. **Main group options sit in the top section**: `output-format = "json"` under `[myapp]`
 
 ### Common Mistakes
 
@@ -225,7 +230,7 @@ timeout = 30
 ```bash
 sudo mkdir -p /etc/myapp
 sudo tee /etc/myapp/config.toml << EOF
-[connect]
+[myapp.connect]
 database-url = "postgres://prod-server/myapp"
 timeout = 60
 EOF
@@ -238,7 +243,7 @@ myapp connect  # picks up system config automatically
 ```bash
 mkdir -p ~/.config/myapp
 cat > ~/.config/myapp/config.toml << EOF
-[connect]
+[myapp.connect]
 database-url = "postgres://localhost/myapp_dev"
 timeout = 10
 EOF
@@ -376,6 +381,19 @@ match it. pyclifer reports no error about it, even when it is unreadable, like t
 macOS leaves beside a copied file. `--verbosity DEBUG` logs each file ignored this way. Naming a hidden
 file with `--config` is refused, as no format matches its name, unless the application declares
 `file_format_patterns` that match it.
+
+### Ignored Without a Message
+
+These change nothing and are not reported:
+
+- a file found in a configuration folder whose extension is not in the
+  [search patterns](#configuration-search-order);
+- an empty file, or one holding comments only;
+- a section or a key written outside the section of the application;
+- a key or a section the application does not know, such as a misspelled option;
+- an empty section.
+
+When a setting has no effect, check these first.
 
 ## Configuration in Code
 
