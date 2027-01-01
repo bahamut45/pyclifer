@@ -14,6 +14,39 @@ if TYPE_CHECKING:
 
 NON_SERIALIZABLE_FIELDS = ["renderer"]
 
+# What the framework reads from a result, whatever the class that carries it.
+_RESULT_ATTRIBUTES = ("success", "item", "data", "error_code")
+
+
+def is_operation_result(value: object) -> bool:
+    """Tell whether value carries what the framework reads from an OperationResult.
+
+    Args:
+        value: The object to check.
+
+    Returns:
+        True for an OperationResult and for any object with the same attributes.
+    """
+    return all(hasattr(value, name) for name in _RESULT_ATTRIBUTES)
+
+
+def require_operation_result(value: object, index: int, source: str) -> None:
+    """Raise when a value handed to source cannot be read as an OperationResult.
+
+    Args:
+        value: The object to check.
+        index: Position of the value, named in the error message.
+        source: Method that received the value, named in the error message.
+
+    Raises:
+        ValueError: When the value lacks an attribute of OperationResult.
+    """
+    if not is_operation_result(value):
+        raise ValueError(
+            f"{source} takes OperationResult objects, got {type(value).__name__} at index "
+            f"{index}. Pass plain dicts to Response(data={{'results': [...]}})."
+        )
+
 
 @dataclasses.dataclass
 class OperationResult:
@@ -138,8 +171,16 @@ class Response:
 
         Returns:
             An aggregated Response reflecting the overall outcome.
+
+        Raises:
+            ValueError: When an item of results is not an OperationResult.
         """
-        failed = [r for r in results if not r.success]
+        # One pass only, so that an iterable which can be read once is not consumed twice.
+        failed = []
+        for index, result in enumerate(results):
+            require_operation_result(result, index, "Response.from_results()")
+            if not result.success:
+                failed.append(result)
         success = not failed
         error_code = failed[0].error_code if failed else 0
 

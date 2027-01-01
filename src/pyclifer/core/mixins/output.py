@@ -12,7 +12,11 @@ from rich.syntax import Syntax
 
 from pyclifer.core.output.exit_codes import ExitCode
 from pyclifer.core.output.renderer import BaseRenderer
-from pyclifer.core.output.responses import OperationResult, Response
+from pyclifer.core.output.responses import (
+    OperationResult,
+    Response,
+    require_operation_result,
+)
 
 
 class _FallbackEncoder(json.JSONEncoder):
@@ -132,9 +136,14 @@ class OutputFormatMixin:
 
         Args:
             response: A Response carrying a generator in data["stream"].
+
+        Raises:
+            ValueError: When the stream yields something else than an OperationResult.
         """
         assert response.renderer is not None, "_materialise_stream requires a renderer"
         items = list(response.data.pop("stream"))
+        for index, item in enumerate(items):
+            require_operation_result(item, index, "Response.from_stream()")
         failed = [r for r in items if not r.success]
         response.success = not bool(failed)
         response.error_code = failed[0].error_code if failed else 0
@@ -170,6 +179,7 @@ class OutputFormatMixin:
                 items: list = []
                 with Live(renderable, console=self.console):  # type: ignore[attr-defined]
                     for item in result.data.pop("stream"):
+                        require_operation_result(item, len(items), "Response.from_stream()")
                         items.append(item)
                         renderer.rich_on_item(item, items)
                 result.data["results"] = items

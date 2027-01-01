@@ -8,10 +8,12 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from .responses import OperationResult, is_operation_result
+
 if TYPE_CHECKING:
     from pyclifer.core.models import BaseModel
 
-    from .responses import OperationResult, Response
+    from .responses import Response
     from .tables import CliTable, CliTableColumn
 
 
@@ -64,6 +66,10 @@ class ResponseRenderer(Protocol):  # pragma: no cover
         ...
 
 
+class _DictRow(OperationResult):
+    """A plain dict row of data["results"], read as a result that carries no status."""
+
+
 class BaseRenderer:
     """Declarative base class for pyclifer output renderers.
 
@@ -74,7 +80,8 @@ class BaseRenderer:
     Class attributes:
         fields: Field names included in JSON/YAML serialization. Empty means
             all fields via the standard Response.to_json() fallback.
-        columns: Column names for table output. Falls back to fields when empty.
+        columns: Column names for table output. Falls back to fields when empty. With
+            neither, a table of dict rows has one column per key.
         rich_title: Panel title used by the default rich() and table() display.
         success_message: Static success message returned by get_success_message().
         failure_message: Static failure message returned by get_failure_message().
@@ -122,6 +129,7 @@ class BaseRenderer:
         Checks result.data first (domain payload), then falls back to top-level
         OperationResult attributes (item, success, message, error_code).
         If result.data is a BaseModel, it is serialized via to_dict() before lookup.
+        A plain dict row has no attributes to fall back to.
 
         Args:
             result: The operation result to extract data from.
@@ -137,6 +145,8 @@ class BaseRenderer:
         for col in columns:
             if isinstance(data, dict) and col in data:
                 row[col] = data[col]
+            elif isinstance(result, _DictRow) or not isinstance(col, str):
+                row[col] = None
             else:
                 row[col] = getattr(result, col, None)
         return row
@@ -146,6 +156,7 @@ class BaseRenderer:
 
         Always includes item, and success/error_code when include_row_meta is True.
         For failed results, model fields are set to None; data extraction is skipped.
+        A plain dict row only carries the fields: it has no item or status to add.
 
         Args:
             r: The operation result to serialize.
@@ -154,6 +165,8 @@ class BaseRenderer:
         Returns:
             Dict representing one row in the serialized output.
         """
+        if isinstance(r, _DictRow):
+            return {f: r.data.get(f) for f in fields}
         if r.success:
             data = r.data
             if hasattr(data, "to_dict") and callable(data.to_dict):
@@ -213,6 +226,9 @@ class BaseRenderer:
     def table(self, response: Response) -> CliTable:
         """Build a CliTable from response.data["results"] using self.columns.
 
+        Without declared columns, the columns are the keys of the dict rows, in order of
+        appearance.
+
         Args:
             response: The command response carrying the result list.
 
@@ -224,12 +240,21 @@ class BaseRenderer:
         # responses.py (which imports BaseRenderer for its renderer field).
         from .tables import CliTable, CliTableColumn  # noqa: PLC0415
 
-        cols = self.get_columns()
-        fields_dict: dict[str, CliTableColumn] = {
-            col: CliTableColumn(header=col.replace("_", " ").title()) for col in cols
-        }
         results = self._results_of(response)
+        declared = self.get_columns()
+        cols = declared or list(
+            dict.fromkeys(key for r in results if isinstance(r, _DictRow) for key in r.data)
+        )
         rows = [self._result_to_row(r, cols) for r in results]
+        # CliTable reads a dot in a column name as a relation, which a dict key is not: derived
+        # columns are handed to it by position.
+        ids = cols if declared else [str(index) for index in range(len(cols))]
+        if not declared:
+            rows = [{i: row.get(col) for i, col in zip(ids, cols, strict=True)} for row in rows]
+        fields_dict: dict[str, CliTableColumn] = {
+            i: CliTableColumn(header=str(col).replace("_", " ").title())
+            for i, col in zip(ids, cols, strict=True)
+        }
         row_styles = [self._row_style(r) for r in results]
         title = self.rich_title or response.message or None
         return CliTable(
@@ -280,7 +305,10 @@ class BaseRenderer:
 
     @staticmethod
     def _results_of(response: Response) -> list:
-        """Return response.data["results"], or an empty list when the key is absent.
+        """Return response.data["results"] as results, or an empty list when the key is absent.
+
+        A plain dict row is wrapped as a result, so that every hook reads the same type. The
+        response itself is left as it is.
 
         Args:
             response: The command response carrying the results.
@@ -289,7 +317,8 @@ class BaseRenderer:
             The list of OperationResult objects.
 
         Raises:
-            ValueError: When response.data is not a dict, so no results can be read from it.
+            ValueError: When response.data is not a dict, when results is not a list or a tuple,
+                or when a row is neither a result nor a dict.
         """
         if not isinstance(response.data, dict):
             raise ValueError(
@@ -297,7 +326,24 @@ class BaseRenderer:
                 f"BaseRenderer, got {type(response.data).__name__}. "
                 "Wrap the list: data={'results': [...]}."
             )
-        return response.data.get("results", [])
+        results = response.data.get("results", [])
+        if not isinstance(results, (list, tuple)):
+            raise ValueError(
+                "Response.data['results'] must be a list or tuple of OperationResult objects or "
+                f"dicts, got {type(results).__name__}."
+            )
+        rows: list = []
+        for index, row in enumerate(results):
+            if isinstance(row, dict):
+                rows.append(_DictRow(success=True, item="", data=row))
+            elif is_operation_result(row):
+                rows.append(row)
+            else:
+                raise ValueError(
+                    "Response.data['results'] must hold OperationResult objects or dicts, got "
+                    f"{type(row).__name__} at index {index}."
+                )
+        return rows
 
     def _first_result(self, response: Response, console: Console) -> OperationResult | None:
         """Return the first successful result, printing an error panel when absent.
