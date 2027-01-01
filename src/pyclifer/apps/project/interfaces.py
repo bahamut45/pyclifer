@@ -227,7 +227,13 @@ class ScaffoldingInterface(BaseInterface):
         """
         app_leaf = app.split(".")[-1]
         app_names = self._names(app_leaf)
-        ns = {**self._names(name), "app_singular_pascal": app_names["name_singular_pascal"]}
+        ns = {
+            **self._names(name),
+            "app_singular_pascal": app_names["name_singular_pascal"],
+            # Relative import up to the package: 4 dots from apps/<app>/commands/,
+            # then 2 more for each apps/<group>/ level below it.
+            "package_dots": "." * (2 + 2 * len(app.split("."))),
+        }
         commands_dir = self._resolve_app_dir(app) / "commands"
         if not commands_dir.exists():
             yield OperationResult.error(
