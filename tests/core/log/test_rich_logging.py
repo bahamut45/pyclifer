@@ -57,11 +57,12 @@ class TestLoggingConfiguration:
         configure_rich_logging()
 
         mock_preconfigure.assert_called_once()
-        mock_extra_config.assert_called_once_with(
-            stream_handler_class=RichExtraStreamHandler,
-            formatter_class=RichExtraFormatter,
-            force=True,
-        )
+        mock_extra_config.assert_called_once()
+        kwargs = mock_extra_config.call_args.kwargs
+        assert kwargs["force"] is True
+        [handler] = kwargs["handlers"]
+        assert isinstance(handler, RichExtraStreamHandler)
+        assert isinstance(handler.formatter, RichExtraFormatter)
 
     @patch("pyclifer.core.log.config.logging.getLogger")
     def test_configure_rich_logging_already_configured(self, mock_get_logger):
