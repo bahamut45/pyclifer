@@ -2,11 +2,15 @@
 
 import dataclasses
 import datetime
+import enum
+import json
 from operator import attrgetter
 from typing import Any
 
 from rich import box
+from rich.protocol import is_renderable
 from rich.table import Column, Table
+from rich.text import Text
 
 
 def convert_bool_to_emoji(value: object) -> str:
@@ -19,6 +23,22 @@ def convert_bool_to_emoji(value: object) -> str:
         Green checkmark for truthy values, red cross for falsy values.
     """
     return "[green]:heavy_check_mark:[/]" if value else "[red]:heavy_multiplication_x:[/]"
+
+
+def _json_value(value: object) -> object:
+    """Give what to write for a value JSON cannot write by itself."""
+    if callable(getattr(value, "to_dict", None)):
+        return value.to_dict()
+    if isinstance(value, enum.Enum):
+        return value.value
+    return str(value)
+
+
+def _join_cells(cells: list) -> str | Text:
+    """Join the cells of a relation with commas."""
+    if all(isinstance(c, str) for c in cells):
+        return ",".join(cells)
+    return Text(",").join(c if isinstance(c, Text) else Text.from_markup(c) for c in cells)
 
 
 class CliTableColumn(Column):
@@ -75,7 +95,7 @@ class CliTable:
             row_styles: Optional per-row Rich style strings, parallel to rows.
         """
         if isinstance(table_style, dict):
-            self.table_style |= table_style
+            self.table_style = self.table_style | table_style
         self.datetime_format = datetime_format
         self.date_format = date_format
         # noinspection PyArgumentList
@@ -151,15 +171,32 @@ class CliTable:
                 relation, target = field.split(".")
                 if row.get(relation):
                     # noinspection PyTypeChecker
-                    row_field = [
-                        self.__rich_field__(item.get(target, None)) for item in row.get(relation)
-                    ]
-                    columns.append(",".join(row_field))
+                    cells = [self._cell(item.get(target, None)) for item in row.get(relation)]
+                    columns.append(_join_cells(cells))
                 else:
                     columns.append("")
             else:
-                columns.append(self.__rich_field__(row.get(field)))
+                columns.append(self._cell(row.get(field)))
         return columns
+
+    def _cell(self, value: Any) -> Any:
+        """Format a value, then write as text what Rich cannot display."""
+        # Applied to what __rich_field__ returns, so that a subclass overriding it still
+        # receives the values it formats itself.
+        formatted = self.__rich_field__(value)
+        if is_renderable(formatted):
+            return formatted
+        try:
+            if not isinstance(formatted, (dict, list, tuple)):
+                formatted = _json_value(formatted)
+            if not isinstance(formatted, str):
+                formatted = json.dumps(formatted, default=_json_value, ensure_ascii=False)
+        except (TypeError, ValueError, RecursionError):
+            # TypeError: a key JSON cannot write. ValueError and RecursionError: a value that
+            # holds itself, or is nested too deeply.
+            formatted = str(value)
+        # A Text is not read as markup nor emoji codes, which would lose parts of the content.
+        return Text(formatted)
 
     def __rich_field__(self, field: Any) -> str | Any:
         """Format a field value for rich table output.
