@@ -12,6 +12,8 @@ from rich.protocol import is_renderable
 from rich.table import Column, Table
 from rich.text import Text
 
+from .markup import to_renderable
+
 
 def convert_bool_to_emoji(value: object) -> str:
     """Convert a value to an emoji checkmark or cross.
@@ -187,6 +189,9 @@ class CliTable:
         # Applied to what __rich_field__ returns, so that a subclass overriding it still
         # receives the values it formats itself.
         formatted = self.__rich_field__(value)
+        if formatted is value and isinstance(value, str):
+            # A value of the application, not markup written by __rich_field__.
+            return to_renderable(value)
         if is_renderable(formatted):
             return formatted
         try:

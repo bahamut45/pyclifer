@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from rich.text import Text
 
+from .markup import to_printable, to_renderable
 from .responses import OperationResult, is_operation_result
 
 if TYPE_CHECKING:
@@ -70,6 +70,20 @@ class ResponseRenderer(Protocol):  # pragma: no cover
 
 # Columns of a table nobody declared columns for: what every OperationResult carries.
 _OUTCOME_COLUMNS = ["item", "success", "message"]
+
+
+def _message_panel(message: str, console: Console, title: str) -> Panel:
+    """Build the panel of a message, highlighted as Rich highlights a printed string."""
+    body = to_printable(message, console)
+    return Panel(body, title=to_renderable(title) if title else None)
+
+
+def _title(title: str) -> Any:
+    """Give the title of a table, keeping the style of a title passed as a str."""
+    shown = to_renderable(title)
+    if not isinstance(shown, str):
+        shown.style = "table.title"
+    return shown
 
 
 def _payload(data: Any) -> Any:
@@ -300,12 +314,13 @@ class BaseRenderer:
         no_rows_to_expect = "results" not in response.data or not response.success
         if not results and no_rows_to_expect and response.message:
             style = "" if response.success else "red"
-            empty_message = Text.from_markup(response.message, style=style)
+            empty_message = to_renderable(response.message, style=style)
         return CliTable(
             fields=fields_dict,
             rows=rows,
             row_styles=row_styles,
-            table_style={"title": title} if title else None,
+            # table.title is the style Rich gives a title passed as a str.
+            table_style={"title": _title(title)} if title else None,
             datetime_format=self.datetime_format,
             date_format=self.date_format,
             empty_message=empty_message,
@@ -403,7 +418,7 @@ class BaseRenderer:
         """
         results = self._results_of(response)
         if not results or not results[0].success:
-            console.print(Panel(response.message, title=self.rich_title or None))
+            console.print(_message_panel(response.message, console, self.rich_title))
             return None
         return results[0]
 
@@ -416,8 +431,7 @@ class BaseRenderer:
             response: The command response to display.
             console: The Rich console to print to.
         """
-        title = self.rich_title or None
-        console.print(Panel(response.message, title=title))
+        console.print(_message_panel(response.message, console, self.rich_title))
 
     def rich_setup(self) -> Any:
         """Return the initial renderable for the Live context.
