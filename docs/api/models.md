@@ -92,5 +92,5 @@ restrict which fields appear in JSON/YAML output.
 | Where | How `BaseModel` is used |
 |---|---|
 | `OperationResult.data` | Store a model instance directly — `BaseRenderer._result_to_row()` calls `to_dict()` automatically |
-| `BaseRenderer.model_class` | Set to the model class — `get_fields()` and `get_columns()` fall back to `field_names()` |
+| `BaseRenderer.model_class` | Set to the model class — `get_fields()` falls back to `field_names()`, and so does the table when no columns are declared and every row succeeded with `data` |
 | `from_dict()` | Validate raw dicts from external sources (API responses, DB rows, config files) at the boundary |

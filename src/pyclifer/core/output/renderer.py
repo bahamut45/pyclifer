@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from .responses import OperationResult, is_operation_result
 
@@ -66,6 +67,10 @@ class ResponseRenderer(Protocol):  # pragma: no cover
         ...
 
 
+# Columns of a table nobody declared columns for: what every OperationResult carries.
+_OUTCOME_COLUMNS = ["item", "success", "message"]
+
+
 class _DictRow(OperationResult):
     """A plain dict row of data["results"], read as a result that carries no status."""
 
@@ -81,7 +86,8 @@ class BaseRenderer:
         fields: Field names included in JSON/YAML serialization. Empty means
             all fields via the standard Response.to_json() fallback.
         columns: Column names for table output. Falls back to fields when empty. With
-            neither, a table of dict rows has one column per key.
+            neither, a table of dict rows has one column per key, and a table of results has
+            the model_class fields, or item, success and message.
         rich_title: Panel title used by the default rich() and table() display.
         success_message: Static success message returned by get_success_message().
         failure_message: Static failure message returned by get_failure_message().
@@ -227,7 +233,10 @@ class BaseRenderer:
         """Build a CliTable from response.data["results"] using self.columns.
 
         Without declared columns, the columns are the keys of the dict rows, in order of
-        appearance.
+        appearance. For OperationResult rows, they are the model_class fields when every row
+        succeeded and carries data, else item, success and message.
+
+        A response without results, or a failed one with no row, shows its message.
 
         Args:
             response: The command response carrying the result list.
@@ -242,21 +251,40 @@ class BaseRenderer:
 
         results = self._results_of(response)
         declared = self.get_columns()
+        dict_rows = any(isinstance(r, _DictRow) for r in results)
+        inferred = not declared and not dict_rows
         cols = declared or list(
             dict.fromkeys(key for r in results if isinstance(r, _DictRow) for key in r.data)
         )
-        rows = [self._result_to_row(r, cols) for r in results]
+        if inferred and all(r.success and r.data is not None for r in results):
+            cols = self.get_fields()
+        if inferred and results and not cols:
+            cols = _OUTCOME_COLUMNS
+            # Read on the result itself: a payload key named message would hide the reason.
+            rows = [{col: getattr(r, col, None) for col in cols} for r in results]
+        else:
+            rows = [self._result_to_row(r, cols) for r in results]
         # CliTable reads a dot in a column name as a relation, which a dict key is not: derived
         # columns are handed to it by position.
         ids = cols if declared else [str(index) for index in range(len(cols))]
         if not declared:
             rows = [{i: row.get(col) for i, col in zip(ids, cols, strict=True)} for row in rows]
+        # Nobody chose these columns: wrap a long identifier rather than cut it.
+        overflow = "fold" if inferred else "ellipsis"
         fields_dict: dict[str, CliTableColumn] = {
-            i: CliTableColumn(header=str(col).replace("_", " ").title())
+            i: CliTableColumn(header=str(col).replace("_", " ").title(), overflow=overflow)
             for i, col in zip(ids, cols, strict=True)
         }
         row_styles = [self._row_style(r) for r in results]
         title = self.rich_title or response.message or None
+        # rich_title names what the command does, which a failure did not do.
+        if inferred and not response.success:
+            title = response.message or None
+        empty_message = None
+        no_rows_to_expect = "results" not in response.data or not response.success
+        if not results and no_rows_to_expect and response.message:
+            style = "" if response.success else "red"
+            empty_message = Text.from_markup(response.message, style=style)
         return CliTable(
             fields=fields_dict,
             rows=rows,
@@ -264,6 +292,7 @@ class BaseRenderer:
             table_style={"title": title} if title else None,
             datetime_format=self.datetime_format,
             date_format=self.date_format,
+            empty_message=empty_message,
         )
 
     # noinspection PyMethodMayBeStatic

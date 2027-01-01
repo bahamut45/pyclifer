@@ -83,6 +83,7 @@ class CliTable:
         datetime_format: str = "%Y-%m-%d %H:%M",
         date_format: str = "%Y-%m-%d",
         row_styles: list[str | None] | None = None,
+        empty_message: str | Text | None = None,
     ):
         """Initialize the CLI table with columns and rows.
 
@@ -93,7 +94,9 @@ class CliTable:
             datetime_format: strftime format string for datetime values.
             date_format: strftime format string for date values.
             row_styles: Optional per-row Rich style strings, parallel to rows.
+            empty_message: Shown in place of a table without rows.
         """
+        self.empty_message = empty_message or "[i]No dataset available.[/i]"
         if isinstance(table_style, dict):
             self.table_style = self.table_style | table_style
         self.datetime_format = datetime_format
@@ -103,13 +106,13 @@ class CliTable:
         self.update_columns(fields)
         self.update_rows(fields, rows, row_styles)
 
-    def __rich__(self) -> Table | str:
+    def __rich__(self) -> Table | str | Text:
         """Return the table for rich rendering.
 
         Returns:
             The rich Table object or a message if no data exists.
         """
-        return self.table if self.table.row_count != 0 else "[i]No dataset available.[/i]"
+        return self.table if self.table.row_count != 0 else self.empty_message
 
     def update_columns(self, fields: dict) -> None:
         """Add columns to the table from field definitions.

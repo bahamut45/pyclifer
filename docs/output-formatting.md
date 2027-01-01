@@ -313,6 +313,23 @@ Response.data['results'] must hold OperationResult objects or dicts, got str at 
 `Response.from_results()` and `Response.from_stream()` take `OperationResult` objects only,
 since they compute the outcome of the command from them.
 
+## Table Columns
+
+The columns of the `table` format come from the first rule that applies:
+
+1. `columns` of the renderer, else its `fields`.
+2. Dict rows: one column per key.
+3. The fields of `model_class`, when every row succeeded and carries `data`.
+4. `item`, `success` and `message` of each `OperationResult`.
+
+With rules 3 and 4, a long value wraps instead of being cut, and a failed response is titled by
+its message rather than by `rich_title`. The payload of a row is not shown by rule 4: declare
+`columns` to show it.
+
+A response without `data["results"]` has no row to show, so the table is replaced by its message,
+in red for a failure. So is a failed response whose `results` is empty. A successful response with
+empty `results` shows `No dataset available.`
+
 ## Supported Formats
 
 | Format  | Renderer method called          | Description                                     | Filterable |
@@ -454,7 +471,8 @@ class EventRenderer(BaseRenderer):
 `serialize()` builds a dict from the `fields` list. Every row always carries `item` (from
 `OperationResult.item`), and `success` + `error_code` by default (`include_row_meta=True`).
 For failed results, model fields are set to `null` so the consumer knows which resource failed.
-`table()` uses `columns` to build a `CliTable`, with failed rows highlighted in red by default.
+`table()` builds a `CliTable` from the [table columns](#table-columns), with failed rows highlighted
+in red by default.
 Both are auto-called by the framework.
 
 #### `failure_message` — resolution order
