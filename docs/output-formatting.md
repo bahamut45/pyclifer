@@ -170,6 +170,10 @@ Resolution order: `data["data"]` first, then top-level response fields (`success
 `error_code`). Numeric path segments are treated as list indices. Negative indices are
 supported — `results.-1.id` points to the last element.
 
+A path goes through what `-o json` shows. An `OperationResult` row of a renderer without `fields`
+is shown with its attributes, so its payload is under `data`: `results.0.data.id`. With `fields`,
+the row is flat: `results.0.id`.
+
 The output format determines how the extracted value is printed:
 
 ```bash
@@ -191,7 +195,8 @@ myapp -o yaml list-articles -f results.0.title  # 'Hello pyclifer'\n
 ### Invalid filter paths
 
 When the path cannot be resolved, pyclifer prints an error in the **active output format**
-with the available keys at the last valid node, then exits with code 2.
+with the available keys at the last valid node, then exits with code 2. The list is empty when
+that node is a list or a single value.
 
 With `-o json`:
 
@@ -206,8 +211,14 @@ myapp -o json list-articles -f results.0.nonexistent
   "error_code": 2,
   "data": {
     "results": [
-      {"available_keys": ["author", "id", "title"]}
-    ]
+      {
+        "available_keys": ["author", "id", "title"],
+        "item": "output-filter",
+        "success": false,
+        "error_code": 2
+      }
+    ],
+    "error_type": "usage_error"
   }
 }
 ```
@@ -315,7 +326,7 @@ since they compute the outcome of the command from them.
 
 `table` is the default format.
 
-`--output-filter` accepts a single key (checks `data` sub-dict first, then top-level fields).
+`--output-filter` accepts a dotted key path (checks `data` sub-dict first, then top-level fields).
 Its behaviour differs by format:
 
 - **`raw --output-filter key`** — follows the `jq -r` rule: a string is written without quotes

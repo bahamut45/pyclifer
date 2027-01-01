@@ -77,6 +77,23 @@ class TestPrintErrorBasedOnFormat:
         arg = ctx.print_result_based_on_format.call_args[0][0]
         assert isinstance(arg.renderer, _ExceptionRenderer)
 
+    def test_serialized_exception_has_no_usage_error(self) -> None:
+        ctx = DummyOutputContext(output_format="text")
+        ctx.print_result_based_on_format = MagicMock()  # type: ignore[method-assign]
+        ctx.print_error_based_on_format(RuntimeError("boom"))
+        response = ctx.print_result_based_on_format.call_args[0][0]
+        serialized = response.renderer.serialize(response)
+        assert serialized["data"] == {
+            "results": [
+                {
+                    "available_keys": None,
+                    "item": "RuntimeError",
+                    "success": False,
+                    "error_code": 1,
+                }
+            ]
+        }
+
     def test_table_format_uses_exception_renderer_table(self) -> None:
         ctx = DummyOutputContext(output_format="table")
         ctx.print_error_based_on_format(ValueError("oops"))
