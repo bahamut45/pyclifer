@@ -330,6 +330,30 @@ A response without `data["results"]` has no row to show, so the table is replace
 in red for a failure. So is a failed response whose `results` is empty. A successful response with
 empty `results` shows `No dataset available.`
 
+## Brackets and Emoji Codes
+
+Rich reads square brackets as markup and `:words:` as emoji codes. Your messages and values often
+hold both as plain text, so pyclifer only reads the ones written on purpose:
+
+- A bracket is a tag when it names a Rich style (`[green]`, `[bold red]`, `[link=...]`), and a
+  closing tag when it closes one of those. Any other bracket is written as it is.
+- A `:code:` is an emoji when no letter, digit or `:` touches it.
+
+| Text | Screen |
+|------|--------|
+| `pip install shop[redis]` | `pip install shop[redis]` |
+| `cannot write [/var/log/app]` | `cannot write [/var/log/app]` |
+| `00:ab:cd:ef:01` | `00:ab:cd:ef:01` |
+| `[green]ready[/green]` | `ready`, in green |
+| `sent :rocket:` | `sent 🚀` |
+
+The rules apply to cells, titles and messages in the `table`, `text` and `rich` formats, and to the
+error display. `json`, `yaml` and `raw` never read markup. A Rich object such as `Text` or `Panel`,
+and what your own `rich()` prints, are left to Rich.
+
+A word that is a Rich style is still a tag: `[b]`, `[i]`, `[s]`, `[u]`, `[dim]`, `[default]` or
+`[tan]`. Write `\[dim]` to keep one, knowing that the backslash stays in the `json` output.
+
 ## Supported Formats
 
 | Format  | Renderer method called          | Description                                     | Filterable |
@@ -788,8 +812,9 @@ also construct them directly for custom renderers:
 
 ### Cell values
 
-A cell accepts any value. Strings and Rich renderables (`Text`, `Panel`, ...) are left to Rich.
-Other values are written as follows:
+A cell accepts any value. A string follows the rules of
+[brackets and emoji codes](#brackets-and-emoji-codes), and a Rich renderable (`Text`, `Panel`, ...)
+is left to Rich. Other values are written as follows:
 
 | Value | What the cell shows |
 |-------|---------------------|

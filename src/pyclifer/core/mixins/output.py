@@ -14,6 +14,7 @@ from rich.segment import Segment
 from rich.syntax import Syntax
 
 from pyclifer.core.output.exit_codes import ExitCode
+from pyclifer.core.output.markup import to_printable
 from pyclifer.core.output.renderer import BaseRenderer
 from pyclifer.core.output.responses import (
     OperationResult,
@@ -137,7 +138,7 @@ class _ExceptionRenderer(BaseRenderer):
             response: The error response.
             console: The Rich console to print to.
         """
-        console.print(Panel(response.message, title="Error", style="red"))
+        console.print(Panel(to_printable(response.message, console), title="Error", style="red"))
 
 
 class OutputFormatMixin:
@@ -252,9 +253,14 @@ class OutputFormatMixin:
             "table": lambda: self.console.print(renderer.table(result)),  # type: ignore[attr-defined]
             "rich": lambda: renderer.rich(result, self.console),  # type: ignore[attr-defined]
             "raw": lambda: self._print_raw_dict(renderer.raw(result), filter_key),
-            "text": lambda: self.console.print(renderer.text(result)),  # type: ignore[attr-defined]
+            "text": lambda: self._print_text(renderer.text(result)),
         }
         dispatch.get(output_format or "table", dispatch["table"])()
+
+    def _print_text(self, text: str) -> None:
+        """Print the plain text of a response, highlighted as Rich highlights a printed string."""
+        console = self.console  # type: ignore[attr-defined]
+        console.print(to_printable(text, console))
 
     @staticmethod
     def _command_options() -> dict:
