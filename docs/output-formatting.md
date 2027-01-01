@@ -170,6 +170,10 @@ Resolution order: `data["data"]` first, then top-level response fields (`success
 `error_code`). Numeric path segments are treated as list indices. Negative indices are
 supported — `results.-1.id` points to the last element.
 
+A path goes through what `-o json` shows. An `OperationResult` row of a renderer without `fields`
+is shown with its attributes, so its payload is under `data`: `results.0.data.id`. With `fields`,
+the row is flat: `results.0.id`.
+
 The output format determines how the extracted value is printed:
 
 ```bash

@@ -234,7 +234,10 @@ class OutputFormatMixin:
 
     @staticmethod
     def _resolve_filter_path(data: dict, path: str) -> tuple[Any, bool]:
-        """Traverse a dotted path in a nested dict or list.
+        """Traverse a dotted path in a response, as the JSON output shows it.
+
+        An object met on the way, such as an OperationResult or a model, is read the way
+        _FallbackEncoder writes it. The value at the end of the path is returned as it is.
 
         Args:
             data: The dict to traverse.
@@ -248,7 +251,9 @@ class OutputFormatMixin:
         segments = path.split(".")
         node: Any = data
         for segment in segments:
-            if isinstance(node, list):
+            if not isinstance(node, (dict, list, tuple)):
+                node = _FallbackEncoder().default(node)
+            if isinstance(node, (list, tuple)):
                 if not segment.lstrip("-").isdigit():
                     return None, False
                 idx = int(segment)

@@ -1,11 +1,18 @@
 """What an application answers according to the rows it puts in data['results']."""
 
+import datetime
 from dataclasses import dataclass
 from typing import Any
 
 import pytest
 
-from pyclifer import BaseRenderer, OperationResult, Response, app_group
+from pyclifer import (
+    BaseRenderer,
+    OperationResult,
+    Response,
+    app_group,
+    output_filter_option,
+)
 from pyclifer.testing import CliResult, invoke
 
 DICT_ROWS = [{"id": 1, "name": "Alice"}, {"id": 2, "name": "Bob", "team": "ops"}]
@@ -228,3 +235,62 @@ class TestValuesInCells:
 
         assert result.exit_code == 0, result.stderr
         assert shown in result.output
+
+
+def filtered(build: Any, output_format: str, path: str) -> CliResult:
+    """Run a command that returns what build() returns, with an output filter."""
+
+    @app_group(handle_response=True)
+    def cli():
+        """Application."""
+
+    @cli.command()
+    @output_filter_option()
+    def run():
+        """Answer."""
+        return build()
+
+    return invoke(cli, ["-o", output_format, "run", "-f", path])
+
+
+DUE = datetime.datetime(2027, 1, 2, 10, 0)
+
+
+def results_of(renderer: type[BaseRenderer] | None = None) -> Any:
+    """A Response builder holding one OperationResult, with an optional renderer."""
+
+    def build() -> Response:
+        row = OperationResult.ok("write-doc", data={"id": 7, "due": DUE})
+        return Response.from_results([row], renderer=renderer() if renderer else None)
+
+    return build
+
+
+class TestOutputFilterOnResultRows:
+    """The output filter reaches what the JSON output shows of a row."""
+
+    @pytest.mark.parametrize("renderer", [None, Columns])
+    @pytest.mark.parametrize("output_format", ["raw", "json", "yaml"])
+    def test_path_goes_into_a_row(self, output_format: str, renderer: Any):
+        result = filtered(results_of(renderer), output_format, "results.0.data.id")
+
+        assert result.exit_code == 0, result.output
+        assert result.output.split()[0] == "7"
+
+    def test_path_goes_into_a_tuple_of_rows(self):
+        result = filtered(rows((OperationResult.ok("a"),)), "raw", "results.0.item")
+
+        assert result.exit_code == 0, result.output
+        assert result.output == "a\n"
+
+    def test_unknown_key_of_a_row_is_still_refused(self):
+        result = filtered(results_of(), "raw", "results.0.nope")
+
+        assert result.exit_code == 2
+        assert "filter path 'results.0.nope' not found" in result.output
+
+    def test_extracted_date_is_written_as_in_the_full_yaml(self):
+        result = filtered(results_of(), "yaml", "results.0.data.due")
+
+        assert result.exit_code == 0, result.output
+        assert result.output.splitlines()[0] == "2027-01-02 10:00:00"
