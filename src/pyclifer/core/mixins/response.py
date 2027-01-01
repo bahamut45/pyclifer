@@ -209,7 +209,7 @@ class HandleResponseMixin:
         error.show()
         output_ctx = ctx.obj if isinstance(ctx.obj, BaseContext) else BaseContext()
         output_ctx.output_format = output_format
-        output_ctx.print_result_based_on_format(response)
+        output_ctx.print_result_based_on_format(response, options={})
         ctx.exit(error.exit_code)
 
     def command(

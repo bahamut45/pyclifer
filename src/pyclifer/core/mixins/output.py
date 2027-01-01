@@ -5,6 +5,7 @@ import json
 import traceback
 from typing import Any
 
+import click_extra
 import yaml
 from rich.console import Console, ConsoleOptions, RenderResult
 from rich.live import Live
@@ -165,7 +166,8 @@ class OutputFormatMixin:
         response = Response.from_results(
             [result], message=str(exception), renderer=_ExceptionRenderer()
         )
-        self.print_result_based_on_format(response)
+        # Empty options: a failure is not narrowed down by the filter of the command.
+        self.print_result_based_on_format(response, options={})
 
     @staticmethod
     def _materialise_stream(response: Response) -> None:
@@ -204,6 +206,7 @@ class OutputFormatMixin:
         Args:
             result: The Response to print. Must have a renderer attached.
             options: Optional dict with the filter_value key for --output-filter support.
+                Without it, the filter of the running command applies.
 
         Raises:
             RuntimeError: When result.renderer is None — a programming error.
@@ -211,7 +214,7 @@ class OutputFormatMixin:
         renderer: BaseRenderer = result.renderer or BaseRenderer()
         result.renderer = renderer
 
-        opts: dict = options or {}
+        opts: dict = self._command_options() if options is None else options
         output_format: str | None = getattr(self, "output_format", None)
 
         if "stream" in result.data:
@@ -252,6 +255,13 @@ class OutputFormatMixin:
             "text": lambda: self.console.print(renderer.text(result)),  # type: ignore[attr-defined]
         }
         dispatch.get(output_format or "table", dispatch["table"])()
+
+    @staticmethod
+    def _command_options() -> dict:
+        """Return the print options the command line of the running command asks for."""
+        ctx = click_extra.get_current_context(silent=True)
+        filter_value = ctx.meta.get("pyclifer.output_filter") if ctx else None
+        return {"filter_value": filter_value} if filter_value else {}
 
     @staticmethod
     def _resolve_filter_path(data: dict, path: str) -> tuple[Any, bool]:
@@ -329,7 +339,7 @@ class OutputFormatMixin:
             [err_result], message=message, renderer=_ExceptionRenderer()
         )
         error_response.data["error_type"] = "usage_error"
-        self.print_result_based_on_format(error_response)
+        self.print_result_based_on_format(error_response, options={})
         raise SystemExit(ExitCode.USAGE_ERROR)
 
     def _available_keys(self, serialized: dict, filter_path: str) -> list[str]:

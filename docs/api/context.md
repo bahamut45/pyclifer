@@ -141,7 +141,7 @@ if ctx.ask_confirmation("Delete all records?", default=False):
 |---|---|---|
 | `console` | `rich.console.Console` | Rich console used for all output |
 | `is_atty` | `bool` | `True` when stdout is a TTY (interactive terminal) |
-| `output_format` | `str \| None` | Active `--output-format` value; `None` defaults to `table` |
+| `output_format` | `str \| None` | Active output format of the running command, or the value set on the context; `None` outside a command |
 | `click` | `click_extra.Context` | The active Click context (access to `meta`, `params`, `info_name`, …) |
 
 `ctx.click.meta` is the shared dict where pyclifer stores runtime state
