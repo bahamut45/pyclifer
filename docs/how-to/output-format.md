@@ -91,15 +91,17 @@ task_title=$(echo "$output" | jq -r '.data.results[0].title')
 
 ### Extracting a single value with `-f`
 
-`-f` (or `--output-filter`) extracts one field and prints it as plain text — no JSON, no
-quotes. Useful when the value feeds directly into a shell variable or another command.
+`-f` (or `--output-filter`) extracts one field. A string is written without quotes, so the value
+feeds directly into a shell variable or another command. Anything else is written as JSON, as
+`jq -r` does: a boolean is `true` or `false`, a missing value is `null`, a list or a dict stays
+readable by `jq`.
 
 ```bash
 # without -f — you get the full JSON and must parse it
 $ pyclifer demo tasks list -o raw | jq -r '.data.results[0].title'
 Test task
 
-# with -f — plain value, no parsing needed
+# with -f — the string itself, no parsing needed
 $ pyclifer demo tasks list -o raw -f results.0.title
 Test task
 

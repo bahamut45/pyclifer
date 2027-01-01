@@ -169,11 +169,12 @@ supported — `results.-1.id` points to the last element.
 The output format determines how the extracted value is printed:
 
 ```bash
-# raw: value as-is — best for shell scripting and piping
+# raw: a string without quotes, anything else as JSON (the jq -r rule)
 myapp -o raw list-articles -f results           # [{"id": 1, ...}, {"id": 2, ...}]
 myapp -o raw list-articles -f results.0.title   # Hello pyclifer
 myapp -o raw list-articles -f results.-1.title  # Advanced usage  (last element)
 myapp -o raw list-articles -f message           # 2 articles retrieved
+myapp -o raw list-articles -f success           # true
 
 # json: value re-serialized as valid JSON
 myapp -o json list-articles -f results.0        # {"id": 1, "title": "Hello pyclifer", ...}
@@ -313,19 +314,24 @@ since they compute the outcome of the command from them.
 `--output-filter` accepts a single key (checks `data` sub-dict first, then top-level fields).
 Its behaviour differs by format:
 
-- **`raw --output-filter key`** — prints the raw extracted value as-is. `running`, not `"running"`.
-  Use this for shell scripts where the value feeds another command.
+- **`raw --output-filter key`** — follows the `jq -r` rule: a string is written without quotes
+  (`running`, not `"running"`), anything else is written as JSON (`true`, `null`, `[1, 2]`,
+  `{"id": 1}`). A value that JSON writes as a string, such as a date or a string enum, has no quotes
+  either. Use this for shell scripts where the value feeds another command.
 - **`json --output-filter key`** — re-serializes the extracted value as valid JSON.
   Output is always valid JSON: `"running"`, `42`, or `{"id": 1}`.
 - **`yaml --output-filter key`** — re-serializes the extracted value as valid YAML.
   Output is always valid YAML.
 
 ```bash
-myapp status --output-format raw -f status    # running          (raw string)
+myapp status --output-format raw -f status    # running          (string without quotes)
 myapp status --output-format json -f status   # "running"        (valid JSON string)
 myapp status --output-format yaml -f status   # 'running'\n      (valid YAML)
 myapp status --output-format json -f data     # {"status": "running", ...}  (valid JSON object)
 ```
+
+The `raw` format writes the data as it is, with or without a filter: Rich markup (`[bold]`), emoji
+codes (`:smile:`) and control characters are not interpreted.
 
 YAML output is always readable by a safe parser (`yaml.safe_load`). An object that YAML cannot write
 natively, such as an `OperationResult` in `data`, is written through its `to_dict()` or its attributes,

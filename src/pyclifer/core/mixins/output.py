@@ -6,8 +6,10 @@ import traceback
 from typing import Any
 
 import yaml
+from rich.console import Console, ConsoleOptions, RenderResult
 from rich.live import Live
 from rich.panel import Panel
+from rich.segment import Segment
 from rich.syntax import Syntax
 
 from pyclifer.core.output.exit_codes import ExitCode
@@ -68,6 +70,24 @@ _FallbackDumper.add_multi_representer(dict, _represent_mapping)
 _FallbackDumper.add_multi_representer(list, _represent_sequence)
 _FallbackDumper.add_multi_representer(tuple, _represent_sequence)
 _FallbackDumper.add_multi_representer(object, _represent_fallback)
+
+
+class _Verbatim:
+    """A line of text a Rich console writes as it is.
+
+    A str given to the console is read as markup and emoji codes, and loses tabs and control
+    characters. A segment is already rendered, so the console writes it unchanged, while capture,
+    quiet and a closed pipe still apply.
+    """
+
+    def __init__(self, text: str) -> None:
+        """Keep the text to write."""
+        self.text = text
+
+    def __rich_console__(self, console: Console, options: ConsoleOptions) -> RenderResult:
+        """Yield the text and the end of the line as segments."""
+        yield Segment(self.text)
+        yield Segment.line()
 
 
 class _ExceptionRenderer(BaseRenderer):
@@ -286,21 +306,20 @@ class OutputFormatMixin:
         raise SystemExit(2)
 
     def _print_raw_dict(self, data: dict, filter_key: str | None) -> None:
-        """Print a serialized dict as compact JSON, or extract and print a raw value.
+        """Write a serialized dict as compact JSON, or an extracted value, as jq -r does.
 
-        When filter_key is set, the extracted value is printed as-is with no
-        re-serialization — suitable for shell scripting and piping.
-        When filter_key is None, prints the full dict as compact JSON without
-        syntax highlighting.
+        With filter_key, an extracted value that JSON writes as a string is written without
+        quotes, and any other value is written as JSON.
 
         Args:
             data: Serialized response dict from renderer.raw().
-            filter_key: Key to extract, or None to print the full dict.
+            filter_key: Dotted path to extract, or None to write the full dict.
         """
-        if filter_key:
-            self.console.print(self._apply_output_filter(data, filter_key), soft_wrap=True)  # type: ignore[attr-defined]
-        else:
-            self.console.print(json.dumps(data, cls=_FallbackEncoder), soft_wrap=True)  # type: ignore[attr-defined]
+        value = self._apply_output_filter(data, filter_key) if filter_key else data
+        text = json.dumps(value, cls=_FallbackEncoder)
+        if filter_key and text.startswith('"'):
+            text = json.loads(text)
+        self.console.print(_Verbatim(text), soft_wrap=True)  # type: ignore[attr-defined]
 
     def _print_json(self, data: Any) -> None:
         """Print a value as syntax-highlighted JSON.

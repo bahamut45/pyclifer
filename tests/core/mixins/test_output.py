@@ -2,12 +2,14 @@
 
 import datetime
 import enum
+import io
 import json
 from collections import Counter, OrderedDict, defaultdict, namedtuple
 from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
+from rich.console import Console
 from rich.panel import Panel
 
 # noinspection PyProtectedMember
@@ -251,25 +253,28 @@ class TestApplyOutputFilter:
 class TestPrintRawDict:
     """Tests for _print_raw_dict."""
 
-    def test_no_filter_prints_compact_json(self) -> None:
+    @staticmethod
+    def _written(data: dict, filter_key: str | None) -> str:
+        """Return what a console writes for the raw output of data."""
         ctx = DummyOutputContext()
+        ctx.console = Console(file=io.StringIO())
+        ctx._print_raw_dict(data, filter_key)
+        return ctx.console.file.getvalue()
+
+    def test_no_filter_writes_compact_json(self) -> None:
         data = {"success": True, "message": "ok"}
-        ctx._print_raw_dict(data, None)
-        args, _ = ctx.console.print.call_args
-        parsed = json.loads(args[0])
-        assert parsed["success"] is True
+        assert self._written(data, None) == '{"success": true, "message": "ok"}\n'
 
-    def test_filter_prints_raw_value_without_re_serialization(self) -> None:
-        ctx = DummyOutputContext()
+    def test_filter_writes_a_string_without_quotes(self) -> None:
         data = {"success": True, "data": {"status": "running"}}
-        ctx._print_raw_dict(data, "status")
-        ctx.console.print.assert_called_once_with("running", soft_wrap=True)
+        assert self._written(data, "status") == "running\n"
 
-    def test_filter_top_level_prints_raw_value(self) -> None:
-        ctx = DummyOutputContext()
-        data = {"success": True, "message": "done", "data": {}}
-        ctx._print_raw_dict(data, "message")
-        ctx.console.print.assert_called_once_with("done", soft_wrap=True)
+    def test_filter_writes_another_value_as_json(self) -> None:
+        assert self._written({"success": True, "data": {}}, "success") == "true\n"
+
+    def test_markup_and_control_characters_are_written_as_they_are(self) -> None:
+        value = "[bold]x[/bold]\t\r\a:smile:"
+        assert self._written({"message": value}, "message") == f"{value}\n"
 
     def test_filter_missing_key_raises_system_exit(self) -> None:
         ctx = DummyOutputContext()
@@ -464,15 +469,15 @@ class TestRendererPathBatchDispatch:
         response = _response_with_renderer()
         ctx.print_result_based_on_format(response)
         args, _ = ctx.console.print.call_args
-        parsed = json.loads(args[0])
-        assert "success" in parsed
+        assert "success" in json.loads(args[0].text)
 
     def test_raw_format_with_filter(self) -> None:
         ctx = self._ctx("raw")
         response = _response_with_renderer()
         response.message = "filtered"
         ctx.print_result_based_on_format(response, options={"filter_value": "message"})
-        ctx.console.print.assert_called_once_with("filtered", soft_wrap=True)
+        args, _ = ctx.console.print.call_args
+        assert args[0].text == "filtered"
 
     def test_rich_format_calls_renderer_rich(self) -> None:
         ctx = self._ctx("rich")
