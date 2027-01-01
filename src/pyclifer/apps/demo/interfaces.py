@@ -1,6 +1,8 @@
 """Renderer and interface for the Demo app."""
 
-from pyclifer import BaseInterface, BaseRenderer
+from __future__ import annotations
+
+from pyclifer import BaseInterface, BaseRenderer, OperationResult  # noqa: F401 - for new commands
 
 from .models import Demo
 
@@ -9,7 +11,7 @@ class DemoRenderer(BaseRenderer):
     """Output renderer for Demo commands."""
 
     model_class = Demo
-    columns = ["item", "success"]
+    columns = ["item", "success", "message"]
     success_message = "Demo operation completed."
     failure_message = "Demo operation failed."
 
