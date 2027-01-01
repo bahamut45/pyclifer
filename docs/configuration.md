@@ -257,18 +257,37 @@ myapp connect  # Uses timeout=60, overriding config file
 myapp --config /path/to/custom-config.toml connect
 ```
 
-## Files That Cannot Be Read
+## Files That Cannot Be Used
 
-A configuration file that cannot be read stops the command. The message names the file and the cause:
+A configuration file that cannot be used stops the command. The message names the file and the cause:
 
 ```
 Cannot read the configuration file /home/alice/.config/myapp/config.toml: not valid UTF-8.
 ```
 
-This covers a file that is not UTF-8, for the text formats, and a file the user has no permission to
-read. With `--output-format json` or `yaml`, the message is also in the answer on stdout. `--help` and
-`--version` keep working. On a bare call (`myapp` alone) the help is printed, then the message, and the
-exit code is 2 instead of 1.
+This covers:
+
+- a file that is not UTF-8, for the text formats;
+- a file the user has no permission to read;
+- a malformed file, which no format matching its name can read, including one whose root is not a
+  table: `not a valid TOML configuration`.
+
+An empty file, or one holding comments only, is not an error. A `.conf` file is read as a list of
+command line options, which accepts about any text: one written for another program is not reported.
+
+With `--output-format json` or `yaml`, the message is also in the answer on stdout. `--help` and
+`--version` keep working.
+
+The exit code tells a script what to fix. It is also the `error_code` of the structured answer:
+
+| Cause | Exit code |
+|-------|-----------|
+| not UTF-8, or malformed | `ExitCode.INVALID_INPUT` (5) |
+| no permission to read | `ExitCode.PERMISSION_DENIED` (4) |
+| any other read error | `ExitCode.ERROR` (1) |
+
+On a bare call (`myapp` alone) the help is printed, then the message, and the exit code is 2 whatever
+the cause.
 
 An application may prefer to go on without a file it found on its own:
 
@@ -278,7 +297,7 @@ from pyclifer import app_group
 
 @app_group(config_errors="warn")
 def cli():
-    """My CLI that skips the configuration files it cannot read."""
+    """My CLI that skips the configuration files it cannot use."""
     pass
 ```
 
@@ -288,8 +307,8 @@ def cli():
 | `"warn"` | a warning on stderr, and the other files are applied | the command stops |
 
 A pattern or a folder given to `--config` asks for the first usable file, whatever `config_errors` says:
-a file that cannot be read is left out with a warning, and the next one is applied. The command stops
-when none can be read.
+a file that cannot be used is left out with a warning, and the next one is applied. The command stops
+when none can be used.
 
 The warning is a log record, so `--verbosity ERROR` hides it. Any other value of `config_errors` raises
 `ValueError`.

@@ -6,12 +6,15 @@ and no traceback shown.
 
 import json
 import os
+import plistlib
 import subprocess
 import sys
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+
+from pyclifer import ExitCode
 
 APP = """
 import json, os
@@ -86,6 +89,10 @@ def _forbidden(path: Path) -> str:
 unreadable = pytest.mark.parametrize("damage", [_latin1, _forbidden], ids=["latin-1", "no access"])
 
 
+# A script tells a file to fix from a permission to fix by the exit code.
+EXIT_CODES = {_latin1: ExitCode.INVALID_INPUT, _forbidden: ExitCode.PERMISSION_DENIED}
+
+
 def _run(
     home: Path,
     args: list[str],
@@ -145,7 +152,7 @@ class TestUnreadableDiscoveredFile:
 
         code, stdout, stderr = _run(home, ["show"], policy)
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert _says(stderr, str(config_dir / "b.toml"))
         assert _says(stderr, cause)
         assert "Traceback" not in stderr
@@ -177,7 +184,8 @@ class TestUnreadableDiscoveredFile:
 
         code, stdout, stderr = _run(home, ["-o", "json", "show"])
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
+        assert json.loads(stdout)["error_code"] == code
         message = json.loads(stdout)["message"]
         assert str(config_dir / "b.toml") in message
         assert cause in message
@@ -208,7 +216,7 @@ class TestUnreadableExplicitFile:
             home, ["--config", str(tmp_path / "given.toml"), "show"], policy
         )
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert _says(stderr, str(tmp_path / "given.toml"))
         assert _says(stderr, cause)
         assert "Traceback" not in stderr
@@ -220,7 +228,7 @@ class TestUnreadableExplicitFile:
 
         code, stdout, stderr = _run(home, args, policy)
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert cause in json.loads(stdout)["message"]
         assert "Traceback" not in stderr
 
@@ -234,7 +242,7 @@ class TestNamedByTheEnvironmentVariable:
 
         code, _, stderr = _run(home, ["show"], "warn", extra_env={"CLI_CONFIG": "~/given.toml"})
 
-        assert code == 1
+        assert code == ExitCode.INVALID_INPUT
         assert _says(stderr, str(home / "given.toml"))
         assert _says(stderr, cause)
 
@@ -276,7 +284,7 @@ class TestSeveralFilesNamedByOneValue:
 
         code, stdout, stderr = _run(home, ["--config", str(given / value), "show"], policy)
 
-        assert code == 1
+        assert code == EXIT_CODES[damage]
         assert _says(stderr, str(given / "a.toml"))
         assert _says(stderr, cause)
         assert "WARNING" not in stderr
@@ -352,6 +360,124 @@ class TestHiddenFile:
         assert json.loads(stdout)["data"]["name"] == "good"
         assert "WARNING" not in stderr
         assert "._a.toml" not in stderr
+
+
+_GOOD_SECTION = {"cli": {"show": {"name": "good"}}}
+
+VALID_FILES = {
+    "a.toml": GOOD,
+    "a.yaml": b"cli:\n  show:\n    name: good\n",
+    "a.json": b'{"cli": {"show": {"name": "good"}}}',
+    "a.jsonc": b'// comment\n{"cli": {"show": {"name": "good"}}}',
+    "a.ini": b"[cli.show]\nname = good\n",
+    "a.xml": b"<cli><show><name>good</name></show></cli>",
+    "pyproject.toml": b'[tool.cli.show]\nname = "good"\n',
+    "a.plist": plistlib.dumps(_GOOD_SECTION),
+    "b.plist": plistlib.dumps(_GOOD_SECTION, fmt=plistlib.FMT_BINARY),
+}
+
+# Content and the format the message must name.
+MALFORMED_FILES = {
+    "b.toml": (b'[cli.show\nname = "x"\n', "TOML"),
+    "b.yaml": (b"cli:\n  show: [unclosed\n", "YAML"),
+    "b.json": (b'{"cli": ', "JSON"),
+    "b.ini": (b"no section here\n", "INI"),
+    "b.xml": (b"<cli><show></cli>", "XML"),
+    # Readable, but the root is not a table.
+    "list.json": (b"[1, 2]", "JSON"),
+    "text.yaml": (b"just text\n", "YAML"),
+}
+
+malformed = pytest.mark.parametrize("name", list(MALFORMED_FILES))
+
+
+def _write_malformed(directory: Path, name: str) -> str:
+    """Write a malformed file and return the cause the message must give."""
+    content, file_format = MALFORMED_FILES[name]
+    (directory / name).write_bytes(content)
+    return f"not a valid {file_format} configuration"
+
+
+class TestValidFile:
+    """Checking the content of the files does not reject a good one."""
+
+    @pytest.mark.parametrize("name", list(VALID_FILES))
+    @pytest.mark.parametrize("explicit", [False, True], ids=["discovered", "--config"])
+    def test_it_is_applied_without_a_word(self, home, config_dir, name, explicit):
+        (config_dir / "a.toml").unlink()
+        (config_dir / name).write_bytes(VALID_FILES[name])
+        args = ["--config", str(config_dir / name)] if explicit else []
+
+        code, stdout, stderr = _run(home, ["-o", "json", *args, "show"])
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert "Cannot read" not in stderr
+
+    @pytest.mark.parametrize(
+        ("name", "content"),
+        [("b.toml", b""), ("b.toml", b"# nothing\n"), ("b.json", b"{}"), ("b.yaml", b"")],
+        ids=["blank", "comment only", "empty object", "blank yaml"],
+    )
+    def test_a_file_holding_nothing_is_left_alone(self, home, config_dir, name, content):
+        (config_dir / name).write_bytes(content)
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"])
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert stderr == ""
+
+
+@malformed
+class TestMalformedFile:
+    """A file that no format of its name can read is named."""
+
+    def test_the_discovery_stops_by_default(self, home, config_dir, name):
+        cause = _write_malformed(config_dir, name)
+
+        code, stdout, stderr = _run(home, ["show"])
+
+        assert code == ExitCode.INVALID_INPUT
+        assert _says(stderr, str(config_dir / name))
+        assert _says(stderr, cause)
+        assert "Traceback" not in stderr
+        assert stdout == ""
+
+    def test_warn_leaves_it_out(self, home, config_dir, name):
+        cause = _write_malformed(config_dir, name)
+
+        code, stdout, stderr = _run(home, ["-o", "json", "show"], "warn")
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert stderr.count(str(config_dir / name)) == 1
+        assert _says(stderr, cause)
+
+    def test_a_named_file_stops_with_a_structured_answer(self, home, config_dir, name):
+        cause = _write_malformed(config_dir, name)
+        args = ["-o", "json", "--config", str(config_dir / name), "show"]
+
+        code, stdout, stderr = _run(home, args, "warn")
+
+        assert code == ExitCode.INVALID_INPUT
+        assert cause in json.loads(stdout)["message"]
+        assert "Traceback" not in stderr
+
+    def test_a_pattern_takes_the_next_file(self, home, tmp_path, name):
+        given = tmp_path / "given"
+        given.mkdir()
+        cause = _write_malformed(given, name)
+        extension = name.split(".")[1]
+        (given / f"z.{extension}").write_bytes(VALID_FILES[f"a.{extension}"])
+        args = ["-o", "json", "--config", str(given / f"*.{extension}"), "show"]
+
+        code, stdout, stderr = _run(home, args)
+
+        assert code == 0
+        assert json.loads(stdout)["data"]["name"] == "good"
+        assert _says(stderr, str(given / name))
+        assert _says(stderr, cause)
 
 
 class TestSettingValue:

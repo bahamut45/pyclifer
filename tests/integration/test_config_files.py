@@ -152,15 +152,15 @@ class TestExplicitFile:
         assert data == {"tag": ["x", "y"], "name": "https://host/path"}
 
     @pytest.mark.parametrize(
-        "files, target, message",
+        "files, target, code, message",
         [
-            ({}, "nope.toml", "No configuration file found"),
-            ({}, "", "No configuration file found"),
-            ({"bad.toml": "[cli.show\n"}, "bad.toml", "Error parsing file as"),
+            ({}, "nope.toml", 2, "No configuration file found"),
+            ({}, "", 2, "No configuration file found"),
+            ({"bad.toml": "[cli.show\n"}, "bad.toml", 5, "valid TOML"),
         ],
         ids=["missing file", "empty directory", "invalid file"],
     )
-    def test_an_unusable_path_stops_with_a_message(self, tmp_path, files, target, message):
+    def test_an_unusable_path_stops_with_a_message(self, tmp_path, files, target, code, message):
         directory = tmp_path / "given"
         _write(directory, files)
 
@@ -172,5 +172,5 @@ class TestExplicitFile:
             check=False,
         )
 
-        assert result.returncode == 2
+        assert result.returncode == code
         assert message in result.stderr
