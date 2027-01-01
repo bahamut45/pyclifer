@@ -185,6 +185,16 @@ class TestCliTable:
         assert table.table.rows[0].style is None
         assert table.table.rows[1].style == "red"
 
+    def test_table_style_applies_to_its_own_table_only(self) -> None:
+        """A style given to one table must not show on the tables built after it."""
+        fields = {"name": CliTableColumn(header="Name")}
+        styled = CliTable(fields=fields, rows=[], table_style={"title": "Users"})
+
+        following = CliTable(fields=fields, rows=[])
+
+        assert styled.table.title == "Users"
+        assert following.table.title is None
+
     def test_row_styles_length_mismatch_raises(self) -> None:
         """Test that mismatched row_styles length raises ValueError."""
         with pytest.raises(ValueError, match="row_styles length"):
@@ -272,10 +282,8 @@ def screen(table: CliTable) -> str:
 def cell(value: Any, field: str = "v", table_class: type[CliTable] = CliTable) -> str:
     """Return the text of the only cell of a one-column table holding value."""
     row = {field: value} if "." not in field else {field.split(".")[0]: value}
-    lines = screen(table_class({field: CliTableColumn(header="H")}, [row])).splitlines()
-    # Located from the header separator: a title left by another table moves the line numbers.
-    separator = next(index for index, line in enumerate(lines) if line.startswith("├"))
-    return lines[separator + 1].strip("│").strip()
+    shown = screen(table_class({field: CliTableColumn(header="H")}, [row]))
+    return shown.splitlines()[3].strip("│").strip()
 
 
 def _circular_list() -> list:

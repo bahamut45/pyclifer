@@ -95,7 +95,7 @@ class CliTable:
             row_styles: Optional per-row Rich style strings, parallel to rows.
         """
         if isinstance(table_style, dict):
-            self.table_style |= table_style
+            self.table_style = self.table_style | table_style
         self.datetime_format = datetime_format
         self.date_format = date_format
         # noinspection PyArgumentList
