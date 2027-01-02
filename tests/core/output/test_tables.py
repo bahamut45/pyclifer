@@ -1,5 +1,6 @@
 """Unit tests for the tables module in the output package."""
 
+import dataclasses
 import datetime
 import decimal
 import enum
@@ -15,6 +16,7 @@ from rich.table import Table
 from rich.text import Text
 
 import pyclifer.core.output.tables as tables_module
+from pyclifer import BaseModel
 from pyclifer.core.output.tables import (
     CliTable,
     CliTableColumn,
@@ -143,7 +145,7 @@ class TestCliTable:
         assert columns[0] == "42"
         assert columns[1] == "Charlie"
         assert columns[2] == "[red]:heavy_multiplication_x:[/]"
-        assert columns[3] == ""
+        assert columns[3] == "N/A"
 
     def test_generate_columns_dotted_relation(self, sample_fields: dict) -> None:
         """Test formatting of nested list fields using dotted notation."""
@@ -377,3 +379,59 @@ class TestCellValues:
         assert cell(1.5, table_class=Money) == "1.50 EUR"
         assert cell([{"t": 1.5}], field="r.t", table_class=Money) == "1.50 EUR"
         assert cell({"a": 1}, table_class=Money) == '{"a": 1}'
+
+
+@dataclasses.dataclass
+class _Owner:
+    name: str
+
+
+class _Role(BaseModel):
+    name: str
+
+
+class TestRelationColumns:
+    """A relation.field column reads field in the relation, whatever holds it."""
+
+    @pytest.mark.parametrize(
+        ("value", "shown"),
+        [
+            ({"name": "bob"}, "bob"),
+            (_Owner("bob"), "bob"),
+            (_Role(name="bob"), "bob"),
+            ([_Role(name="a"), _Role(name="b")], "a,b"),
+            ([_Owner("a"), _Owner("b")], "a,b"),
+            (({"name": "a"}, None), "a,N/A"),
+        ],
+    )
+    def test_relation_shapes(self, value: Any, shown: str) -> None:
+        assert cell(value, field="r.name") == shown
+
+    def test_every_dot_goes_one_level_down(self) -> None:
+        value = [{"b": [{"c": 1}, {"c": 2}]}, {"b": {"c": 3}}]
+
+        assert cell(value, field="a.b.c") == "1,2,3"
+
+    @pytest.mark.parametrize(
+        ("row", "shown"),
+        [({}, "N/A"), ({"r": None}, "N/A"), ({"r": []}, "")],
+    )
+    def test_missing_and_empty_relation(self, row: dict, shown: str) -> None:
+        table = CliTable({"r.name": CliTableColumn(header="H")}, [])
+
+        cells = table._generate_columns({"r.name": None}, row)
+
+        assert str(cells[0]) == shown
+
+    def test_the_exact_key_comes_first(self) -> None:
+        table = CliTable(
+            {"app.version": CliTableColumn(header="H")},
+            [{"app.version": "1.0", "app": {"version": "2.0"}}],
+        )
+
+        assert "1.0" in screen(table)
+
+    @pytest.mark.parametrize("value", [["admin"], "admin", 3])
+    def test_unreadable_relation_names_the_expected_shape(self, value: Any) -> None:
+        with pytest.raises(ValueError, match="'r.name' reads 'name' in a dict, a model"):
+            cell(value, field="r.name")

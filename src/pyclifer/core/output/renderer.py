@@ -170,6 +170,7 @@ class BaseRenderer:
         OperationResult attributes (item, success, message, error_code).
         A model is read through to_dict() and a dataclass through its fields.
         A plain dict row has no attributes to fall back to.
+        For a relation column such as "roles.name", the row holds "roles" for CliTable to read.
 
         Args:
             result: The operation result to extract data from.
@@ -181,8 +182,11 @@ class BaseRenderer:
         data = _payload(result.data)
         row = {}
         for col in columns:
+            relation = col.split(".")[0] if isinstance(col, str) else col
             if isinstance(data, dict) and col in data:
                 row[col] = data[col]
+            elif isinstance(data, dict) and relation in data:
+                row[relation] = data[relation]
             elif isinstance(result, _DictRow) or not isinstance(col, str):
                 row[col] = None
             else:
@@ -301,8 +305,10 @@ class BaseRenderer:
             rows = [{i: row.get(col) for i, col in zip(ids, cols, strict=True)} for row in rows]
         # Nobody chose these columns: wrap a long identifier rather than cut it.
         overflow = "fold" if inferred else "ellipsis"
+        # The dot of a declared column names a relation. A dict key keeps its own.
+        separators = str.maketrans("_.", "  ") if declared else str.maketrans("_", " ")
         fields_dict: dict[str, CliTableColumn] = {
-            i: CliTableColumn(header=str(col).replace("_", " ").title(), overflow=overflow)
+            i: CliTableColumn(header=str(col).translate(separators).title(), overflow=overflow)
             for i, col in zip(ids, cols, strict=True)
         }
         row_styles = [self._row_style(r) for r in results]

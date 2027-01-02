@@ -317,7 +317,8 @@ since they compute the outcome of the command from them.
 
 The columns of the `table` format come from the first rule that applies:
 
-1. `columns` of the renderer, else its `fields`.
+1. `columns` of the renderer, else its `fields`. A `relation.field` name is a
+   [relation column](#relation-columns).
 2. Dict rows: one column per key.
 3. The fields of `model_class`, when every row succeeded and carries `data`.
 4. `item`, `success` and `message` of each `OperationResult`.
@@ -809,6 +810,60 @@ also construct them directly for custom renderers:
 - **`CliTable`**: Pre-styled Rich table for structured data.
 - **`CliTableColumn`**: Column descriptor with header, style, and justify options.
 - **`ExceptionTable`**: Specialized table for displaying formatted exception details.
+
+### Custom tables
+
+When `columns` is not enough (a header of your own, a style, a relation), describe the table in
+a `CliTable` subclass and return it from `table()`:
+
+```python
+from pyclifer import BaseRenderer, CliTable, CliTableColumn, Response
+
+
+class UserTable(CliTable):
+    fields = {
+        "username": CliTableColumn(header="User"),
+        "tasks.title": CliTableColumn(header="Tasks", style="cyan"),
+    }
+
+    def __init__(self, response: Response):
+        rows = [result.data for result in response.data["results"]]
+        super().__init__(fields=self.fields, rows=rows)
+
+
+class UserListRenderer(BaseRenderer):
+    fields = ["username", "tasks"]  # JSON, YAML and raw output
+
+    def table(self, response: Response) -> CliTable:
+        return UserTable(response)
+```
+
+The rows are the dicts you hand to `CliTable`, so a row here is the `data` of a result. A table
+built this way gets none of what the generated table adds: the title, failed rows in red and the
+message of a failed command. Pass a title with `table_style={"title": "Users"}`.
+
+#### Relation columns
+
+A column named `relation.field` reads `field` in `relation`. It works in the `columns` of a
+renderer and in the fields of a `CliTable`.
+
+```python
+class UserRenderer(BaseRenderer):
+    columns = ["username", "tasks.title"]
+```
+
+With `{"username": "alice", "tasks": [{"title": "Write doc"}, {"title": "Fix bug"}]}`, the
+"Tasks Title" column shows `Write doc,Fix bug`.
+
+- The relation is a dict, a model, a dataclass, or a list of them. The values of a list are
+  joined with commas.
+- Every dot goes one level down: `owner.address.city`.
+- A key of the row named as the column, such as `app.version`, is shown as it is.
+- A missing relation or field shows `N/A`. An empty list gives an empty cell.
+- Anything else, such as a list of strings, raises a `ValueError`.
+
+The notation is for the table only. `fields` takes the keys of the data: write
+`fields = ["username", "tasks"]` to keep the relation in JSON, YAML and raw output.
 
 ### Cell values
 
