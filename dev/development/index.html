@@ -2085,8 +2085,12 @@ that appear only when features are combined. It has four parts:</p>
 <p>When you write a scenario, run the case in a fresh process first and assert what it printed, not what
 you expect it to print. Logging is global to the process, which is why <code>conftest.py</code> restores it around
 every test. A defect found this way gets its own failing test and its own commit.</p>
-<p>The whole suite takes about 26 seconds without coverage and about 48 seconds with the default
-coverage options. The integration tests are about 17 seconds of that.</p>
+<p>On a 12-core machine, the whole suite takes about 30 seconds without coverage and about 35
+seconds with the default coverage options. The integration tests alone take about 21 seconds.</p>
+<p><code>test_config_errors.py</code> runs each case in a process of its own through <code>run_python()</code>
+(<code>tests/integration/processes.py</code>). Where the platform can fork, the process is forked from one
+that has imported pyclifer once. Set <code>PYCLIFER_TEST_REAL_PROCESSES=1</code> to start a new interpreter
+for each case. A test of what happens at import time must start its own interpreter.</p>
 <h3 id="writing-tests">Writing Tests<a class="headerlink" href="#writing-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">click.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">CliRunner</span>
