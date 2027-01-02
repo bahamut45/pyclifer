@@ -258,8 +258,9 @@ framework events) and each one must appear in `scenarios.py` as `COVERED` (a tes
 `EXCLUDED` (a stated reason). Adding a `GroupConfig` field, option factory, public symbol or event without
 declaring it there fails `test_inventory.py`. `PENDING` stays empty. Measure the behaviour in a fresh
 process before writing the expectation; a defect found this way gets its own failing test and commit.
-The full suite takes about 40 s with the default options, which run it in parallel, and about
-2 minutes on a single core: most of it goes into the tests that start a real process.
+The full suite takes about 35 s with the default options, which run it in parallel. A test that
+needs a process of its own uses `run_python()` (`tests/integration/processes.py`) rather than
+`subprocess`: importing pyclifer costs about half a second in each new interpreter.
 
 ## Versioning
 

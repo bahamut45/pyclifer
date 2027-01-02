@@ -100,8 +100,13 @@ When you write a scenario, run the case in a fresh process first and assert what
 you expect it to print. Logging is global to the process, which is why `conftest.py` restores it around
 every test. A defect found this way gets its own failing test and its own commit.
 
-The whole suite takes about 26 seconds without coverage and about 48 seconds with the default
-coverage options. The integration tests are about 17 seconds of that.
+On a 12-core machine, the whole suite takes about 30 seconds without coverage and about 35
+seconds with the default coverage options. The integration tests alone take about 21 seconds.
+
+`test_config_errors.py` runs each case in a process of its own through `run_python()`
+(`tests/integration/processes.py`). Where the platform can fork, the process is forked from one
+that has imported pyclifer once. Set `PYCLIFER_TEST_REAL_PROCESSES=1` to start a new interpreter
+for each case. A test of what happens at import time must start its own interpreter.
 
 ### Writing Tests
 
