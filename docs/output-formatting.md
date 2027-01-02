@@ -317,7 +317,8 @@ since they compute the outcome of the command from them.
 
 The columns of the `table` format come from the first rule that applies:
 
-1. `columns` of the renderer, else its `fields`.
+1. `columns` of the renderer, else its `fields`. A `relation.field` name is a
+   [relation column](#relation-columns).
 2. Dict rows: one column per key.
 3. The fields of `model_class`, when every row succeeded and carries `data`.
 4. `item`, `success` and `message` of each `OperationResult`.
@@ -843,13 +844,26 @@ message of a failed command. Pass a title with `table_style={"title": "Users"}`.
 
 #### Relation columns
 
-A `relation.field` column name reads `field` in each item of `relation`, which must be a list of
-dicts, and joins the values with commas. With
-`{"username": "alice", "tasks": [{"title": "Write doc"}, {"title": "Fix bug"}]}`, the
-`tasks.title` column shows `Write doc,Fix bug`. The cell is empty when the list is empty or
-missing, and an item without the field shows `N/A`.
+A column named `relation.field` reads `field` in `relation`. It works in the `columns` of a
+renderer and in the fields of a `CliTable`.
 
-`CliTable` reads this notation, not the `columns` of a renderer.
+```python
+class UserRenderer(BaseRenderer):
+    columns = ["username", "tasks.title"]
+```
+
+With `{"username": "alice", "tasks": [{"title": "Write doc"}, {"title": "Fix bug"}]}`, the
+"Tasks Title" column shows `Write doc,Fix bug`.
+
+- The relation is a dict, a model, a dataclass, or a list of them. The values of a list are
+  joined with commas.
+- Every dot goes one level down: `owner.address.city`.
+- A key of the row named as the column, such as `app.version`, is shown as it is.
+- A missing relation or field shows `N/A`. An empty list gives an empty cell.
+- Anything else, such as a list of strings, raises a `ValueError`.
+
+The notation is for the table only. `fields` takes the keys of the data: write
+`fields = ["username", "tasks"]` to keep the relation in JSON, YAML and raw output.
 
 ### Cell values
 

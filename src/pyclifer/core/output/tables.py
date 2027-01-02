@@ -43,6 +43,29 @@ def _join_cells(cells: list) -> str | Text:
     return Text(",").join(c if isinstance(c, Text) else Text.from_markup(c) for c in cells)
 
 
+def _read(value: Any, name: str, column: str) -> Any:
+    """Read name in a dict, a model or a dataclass met on the path of a relation column."""
+    if callable(getattr(value, "to_dict", None)):
+        value = value.to_dict()
+    if isinstance(value, dict):
+        return value.get(name)
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return getattr(value, name, None)
+    raise ValueError(
+        f"Column '{column}' reads '{name}' in a dict, a model, a dataclass or a list of them, "
+        f"got {type(value).__name__}."
+    )
+
+
+def _follow(value: Any, names: list[str], column: str) -> list:
+    """Give what the names of a relation column reach, through each item of a list on the way."""
+    if not names or value is None:
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [reached for item in value for reached in _follow(item, names, column)]
+    return _follow(_read(value, names[0], column), names[1:], column)
+
+
 class CliTableColumn(Column):
     """Column definition for CLI tables with serialization support."""
 
@@ -159,9 +182,9 @@ class CliTable:
     def _generate_columns(self, fields: dict, row: dict) -> list:
         """Generate column values from a row and field definition.
 
-        Handles nested relationships using dot notation (e.g., "relation.target").
-        For dotted fields, extracts target values from each item in the relation
-        list and joins them with commas.
+        A key of the row named as the column is shown as it is. Otherwise a dotted name, such
+        as "relation.target", reads target in the relation: in each item when it is a list,
+        whose values are joined with commas.
 
         Args:
             fields: Dictionary of field names to column definitions.
@@ -169,19 +192,17 @@ class CliTable:
 
         Returns:
             list: List of formatted column values for the row.
+
+        Raises:
+            ValueError: When a relation holds something target cannot be read in.
         """
         columns = []
         for field in fields:
-            if "." in field:
-                relation, target = field.split(".")
-                if row.get(relation):
-                    # noinspection PyTypeChecker
-                    cells = [self._cell(item.get(target, None)) for item in row.get(relation)]
-                    columns.append(_join_cells(cells))
-                else:
-                    columns.append("")
-            else:
+            if field in row or "." not in field:
                 columns.append(self._cell(row.get(field)))
+                continue
+            cells = [self._cell(value) for value in _follow(row, field.split("."), field)]
+            columns.append(cells[0] if len(cells) == 1 else _join_cells(cells))
         return columns
 
     def _cell(self, value: Any) -> Any:

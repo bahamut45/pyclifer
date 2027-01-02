@@ -698,3 +698,54 @@ class TestDataShape:
     def test_dict_data_without_results_renders_no_row(self):
         response = Response(success=True, message="m", data={})
         assert ItemRenderer().table(response).table.row_count == 0
+
+
+class _RelationRenderer(BaseRenderer):
+    columns = ["id", "roles.name"]
+
+
+class TestRelationColumns:
+    """A renderer hands the relation of a column to CliTable."""
+
+    @pytest.mark.parametrize(
+        "row",
+        [
+            _ok("u", id=1, roles=[{"name": "admin"}, {"name": "dev"}]),
+            {"id": 1, "roles": [{"name": "admin"}, {"name": "dev"}]},
+        ],
+    )
+    def test_declared_column_shows_the_relation(self, row: OperationResult | dict) -> None:
+        response = Response(success=True, message="ok", data={"results": [row]})
+
+        shown = _screen_of(_RelationRenderer().table(response))
+
+        assert "admin,dev" in shown
+        assert "Roles Name" in shown
+
+    def test_fields_alone_show_the_relation(self) -> None:
+        class Fields(BaseRenderer):
+            fields = ["roles.name"]
+
+        response = _response([_ok("u", roles=[{"name": "admin"}])])
+
+        assert "admin" in _screen_of(Fields().table(response))
+
+    def test_missing_relation_shows_not_available(self) -> None:
+        response = _response([_ok("u", id=1)])
+
+        assert "N/A" in _screen_of(_RelationRenderer().table(response))
+
+    def test_dotted_key_is_shown(self) -> None:
+        class Version(BaseRenderer):
+            columns = ["app.version"]
+
+        response = _response([_ok("u", **{"app.version": "1.0"})])
+
+        assert "1.0" in _screen_of(Version().table(response))
+
+
+def _screen_of(table: object) -> str:
+    console = Console(width=100)
+    with console.capture() as captured:
+        console.print(table)
+    return captured.get()
