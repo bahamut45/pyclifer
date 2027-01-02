@@ -4,6 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 > Code style rules (type hints, docstrings, naming, decorator order, tests) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
+## Absolute rule: think as the framework
+
+This applies to every proposal, in every conversation, without exception.
+
+- Start from the developer who follows the intended path: the scaffolding, `BaseModel`,
+  `BaseInterface`, a renderer, `tables.py`.
+- Open each proposal by saying what it changes for that developer. When it changes nothing for
+  them, say so and propose nothing.
+
 ## Project Overview
 
 pyclifer (**PY**thon **C**ommand **L**ine **I**nterface **F**ram**E**wo**R**k) is a decorator-driven CLI framework built on
