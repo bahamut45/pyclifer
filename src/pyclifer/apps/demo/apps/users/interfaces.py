@@ -12,11 +12,12 @@ from pyclifer import BaseInterface, BaseRenderer, OperationResult, get_logger
 
 from ...core.context import DemoContext
 from .models import User
+from .tables import UserTable
 
 if TYPE_CHECKING:
     from rich.console import Console
 
-    from pyclifer import Response
+    from pyclifer import CliTable, Response
 
 logger = get_logger(__name__)
 
@@ -30,14 +31,24 @@ _DEMO_CREATED_AT = datetime.datetime(2024, 1, 1)
 
 
 class UserListRenderer(BaseRenderer):
-    """Declarative renderer for the user's list command."""
+    """Renderer for the user's list command, with a table of its own."""
 
     model_class = User
-    fields = ["username", "email", "role"]
-    columns = ["username", "email", "role"]
+    fields = ["username", "email", "role", "tasks"]
     rich_title = "Users"
     success_message = "Users retrieved successfully."
     failure_message = "Failed to retrieve users."
+
+    def table(self, response: Response) -> CliTable:
+        """Show the users and their tasks with UserTable instead of the generated table.
+
+        Args:
+            response: The command response carrying the user results.
+
+        Returns:
+            The table of users.
+        """
+        return UserTable(response, title=self.rich_title)
 
 
 class UserWhoamiRenderer(BaseRenderer):
@@ -87,13 +98,27 @@ class UserInterface(BaseInterface):
         """Return the user roster, seeding demo users on the first call.
 
         Returns:
-            One OperationResult per user.
+            One OperationResult per user, its data holding the tasks assigned to them.
         """
         users = self.ctx.storage.get_users()
         if not users:
             users = self._seed_demo_users()
         logger.debug("list users: %d results", len(users))
-        return [OperationResult.ok(item=u.username, data=u) for u in users]
+        tasks = self.ctx.storage.get_tasks()
+        return [
+            OperationResult.ok(
+                item=u.username,
+                data={
+                    **u.to_dict(),
+                    "tasks": [
+                        {"id": t.id, "title": t.title, "status": t.status}
+                        for t in tasks
+                        if t.assignee == u.username
+                    ],
+                },
+            )
+            for u in users
+        ]
 
     def whoami(self) -> list[OperationResult]:
         """Return the current Unix user, creating a profile in storage if needed.

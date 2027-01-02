@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from pyclifer.apps.demo.apps.tasks.models import Task
 from pyclifer.apps.demo.apps.users.models import User
 from pyclifer.cli import app
 from pyclifer.testing import invoke
@@ -20,6 +21,10 @@ _DT = datetime.datetime(2024, 1, 1)
 
 def _user(**kwargs) -> User:
     return User(**{"username": "alice", "email": "alice@example.com", "created_at": _DT, **kwargs})
+
+
+def _task(**kwargs) -> Task:
+    return Task(**{"assignee": "alice", "created_at": _DT, **kwargs})
 
 
 @pytest.fixture
@@ -50,6 +55,24 @@ class TestListUsersCommand:
         assert result.exit_code == 0
         data = result.json
         assert data["data"]["results"][0]["username"] == "carol"
+
+    def test_table_lists_the_titles_of_the_tasks(self, storage):
+        storage.get_users.return_value = [_user()]
+        storage.get_tasks.return_value = [
+            _task(id="1", title="Write doc"),
+            _task(id="2", title="Fix bug"),
+        ]
+        result = _run(storage, "demo", "users", "list")
+        assert "Tasks" in result.output
+        assert "Write doc,Fix bug" in result.output
+
+    def test_json_output_includes_the_tasks(self, storage):
+        storage.get_users.return_value = [_user()]
+        storage.get_tasks.return_value = [_task(id="1", title="Write doc")]
+        result = _run(storage, "--output-format", "json", "demo", "users", "list")
+        assert result.json["data"]["results"][0]["tasks"] == [
+            {"id": "1", "title": "Write doc", "status": "open"}
+        ]
 
 
 class TestWhoamiCommand:

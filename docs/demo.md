@@ -170,7 +170,13 @@ with all 8 tasks in `data.results`.
 pyclifer demo users list
 ```
 
-Three seed users (`alice`, `bob`, `carol`) appear in a Rich table on the first call.
+Three seed users (`alice`, `bob`, `carol`) appear in a Rich table on the first call. Its
+`Tasks` column lists the titles of the tasks assigned to each user:
+
+```bash
+pyclifer demo tasks add --title "Write the docs" --assignee alice
+pyclifer demo users list
+```
 
 ```bash
 pyclifer demo users whoami
@@ -201,6 +207,7 @@ apps/demo/
 │   └── users/
 │       ├── models.py       # User model (pyclifer BaseModel)
 │       ├── interfaces.py   # UserInterface + renderers
+│       ├── tables.py       # UserTable, the table of the list command
 │       └── commands/       # list, whoami
 ├── interfaces.py           # top-level DemoInterface (unused in tour, available to extend)
 ├── models.py               # top-level shared models
@@ -253,6 +260,34 @@ class TaskListRenderer(BaseRenderer):
 - `fields` — keys included in JSON / YAML / raw output
 - `columns` — columns shown in the Rich table
 - `rich_title` — panel / table title
+
+**Custom table** — when `columns` is not enough, write a table in `tables.py` and return it from
+`table()`. `users list` does it to show the tasks of each user:
+
+```python
+class UserTable(CliTable):
+    fields = {
+        "username": CliTableColumn(header="Username"),
+        "email": CliTableColumn(header="Email"),
+        "role": CliTableColumn(header="Role"),
+        "tasks.title": CliTableColumn(header="Tasks"),
+    }
+
+    def __init__(self, response: Response, title: str):
+        rows = [result.data for result in response.data["results"]]
+        super().__init__(fields=self.fields, rows=rows, table_style={"title": title})
+
+
+class UserListRenderer(BaseRenderer):
+    fields = ["username", "email", "role", "tasks"]
+    rich_title = "Users"
+
+    def table(self, response: Response) -> CliTable:
+        return UserTable(response, title=self.rich_title)
+```
+
+`tables.py` describes the table, `fields` describes the JSON / YAML / raw output. See
+[Custom tables](output-formatting.md#custom-tables).
 
 **Streaming renderer** — three hooks drive the live progress bar in `sync`:
 

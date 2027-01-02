@@ -810,6 +810,47 @@ also construct them directly for custom renderers:
 - **`CliTableColumn`**: Column descriptor with header, style, and justify options.
 - **`ExceptionTable`**: Specialized table for displaying formatted exception details.
 
+### Custom tables
+
+When `columns` is not enough (a header of your own, a style, a relation), describe the table in
+a `CliTable` subclass and return it from `table()`:
+
+```python
+from pyclifer import BaseRenderer, CliTable, CliTableColumn, Response
+
+
+class UserTable(CliTable):
+    fields = {
+        "username": CliTableColumn(header="User"),
+        "tasks.title": CliTableColumn(header="Tasks", style="cyan"),
+    }
+
+    def __init__(self, response: Response):
+        rows = [result.data for result in response.data["results"]]
+        super().__init__(fields=self.fields, rows=rows)
+
+
+class UserListRenderer(BaseRenderer):
+    fields = ["username", "tasks"]  # JSON, YAML and raw output
+
+    def table(self, response: Response) -> CliTable:
+        return UserTable(response)
+```
+
+The rows are the dicts you hand to `CliTable`, so a row here is the `data` of a result. A table
+built this way gets none of what the generated table adds: the title, failed rows in red and the
+message of a failed command. Pass a title with `table_style={"title": "Users"}`.
+
+#### Relation columns
+
+A `relation.field` column name reads `field` in each item of `relation`, which must be a list of
+dicts, and joins the values with commas. With
+`{"username": "alice", "tasks": [{"title": "Write doc"}, {"title": "Fix bug"}]}`, the
+`tasks.title` column shows `Write doc,Fix bug`. The cell is empty when the list is empty or
+missing, and an item without the field shows `N/A`.
+
+`CliTable` reads this notation, not the `columns` of a renderer.
+
 ### Cell values
 
 A cell accepts any value. A string follows the rules of
