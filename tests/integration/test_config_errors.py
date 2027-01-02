@@ -1,14 +1,12 @@
 """Configuration files an application cannot use.
 
-Each case runs in a real process and is judged on what reaches the screen: the file must be named,
-and no traceback shown.
+Each case runs in a process of its own (see processes.py) and is judged on what reaches the
+screen: the file must be named, and no traceback shown.
 """
 
 import json
 import os
 import plistlib
-import subprocess
-import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.metadata import version
@@ -18,6 +16,7 @@ import pytest
 import yaml
 
 from pyclifer import ExitCode
+from tests.integration.processes import run_python
 
 APP = """
 import json, os
@@ -109,15 +108,8 @@ def _run(
     env = {key: value for key, value in os.environ.items() if key != "XDG_CONFIG_HOME"}
     env |= {"HOME": str(home), "APP_OPTIONS": json.dumps(options), "COLUMNS": "1000"}
     env |= extra_env or {}
-    result = subprocess.run(  # noqa: S603 - fixed interpreter, code written in this file
-        [sys.executable, "-I", "-c", app, *args],
-        capture_output=True,
-        env=env,
-        cwd=cwd,
-        check=False,
-        timeout=60,
-    )
-    return result.returncode, result.stdout.decode(), result.stderr.decode()
+    status, stdout, stderr = run_python(app, args, env=env, cwd=cwd)
+    return status, stdout.decode(), stderr.decode()
 
 
 class TestReadableFile:
